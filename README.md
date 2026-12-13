@@ -11,12 +11,12 @@
 
 ---
 
-**[Download Sonect 1.0.99 for Windows x64](https://github.com/sanderstripa/sonect/releases/download/v1.0.99/Sonect-1.0.99-Preview-Release-x64.exe)** · [Release notes and checksums](https://github.com/sanderstripa/sonect/releases/tag/v1.0.99)
+**[Download Sonect 1.1.0 Preview for Windows x64](https://github.com/sanderstripa/sonect/releases/download/v1.1.0/Sonect-1.1.0-Preview-Release-x64.exe)** · [Release notes and checksums](https://github.com/sanderstripa/sonect/releases/tag/v1.1.0)
 
 ## About
 
 Sonect is an experimental browser for Windows. It is built on **native Chromium**
-(currently 156.0.8078.48): the Sonect interface runs as a trusted WebUI surface
+(currently 160.0.8195.20): the Sonect interface runs as a trusted WebUI surface
 inside Chromium's own browser window, and a small native layer connects it to
 tabs, profiles, history, bookmarks, settings and Windows integration.
 

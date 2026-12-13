@@ -1,8 +1,8 @@
 {
   "chromium": {
     "url": "https://chromium.googlesource.com/chromium/src.git",
-    "version": "156.0.8078.48",
-    "revision": "d0c02bfad08ec92a6ffcf989e53cd995e6381a4c"
+    "version": "160.0.8195.20",
+    "revision": "898886e262c2e43ef3558ca73b7d988b67b82b51"
   },
   "depot_tools": {
     "url": "https://chromium.googlesource.com/chromium/tools/depot_tools.git",

@@ -5,7 +5,12 @@ const selector = '[data-tab-id],[data-active-tab]';
 const tabId = element => Number(element.dataset.tabId ?? element.dataset.activeTab);
 const classic = document.querySelector('.classic-toolbar .tabs-zone');
 const compact = document.querySelector('#compactTabFlow');
-const band = () => document.body.dataset.layout === 'compact' ? compact : classic;
+const classicAddress = document.querySelector('#classicAddressForm');
+function band() {
+  const {layout, adaptiveExpanded} = document.body.dataset;
+  if (layout === 'compact') return compact;
+  return layout === 'adaptive' && adaptiveExpanded === 'false' ? classicAddress : classic;
+}
 let tabs = new Map();
 let press;
 let suppressClick = false;
@@ -129,6 +134,7 @@ window.browserShell.getState().then(updateState).catch(console.error);
 const observer = new ResizeObserver(scheduleLayout);
 observer.observe(classic);
 observer.observe(compact);
+observer.observe(classicAddress);
 new MutationObserver(scheduleLayout).observe(document.body, {
   attributes: true,
   attributeFilter: ['data-layout', 'data-adaptive-expanded', 'data-bookmarks-bar',
@@ -140,11 +146,18 @@ classic.addEventListener('transitionend', scheduleLayout);
 document.addEventListener('pointerdown', event => {
   suppressClick = false;
   press = undefined;
-  if (!registration || !lastBounds || event.button !== 0 || event.pointerType !== 'mouse' ||
-      event.target.closest('button,input,select,textarea')) return;
-  const tab = event.target.closest(selector);
-  if (!tab || !band().contains(tab)) return;
-  const id = tabs.get(tabId(tab))?.guestTabId;
+  if (!registration || !lastBounds || event.button !== 0 || event.pointerType !== 'mouse') return;
+  const targetBand = band();
+  // A single tab may be represented by its address pill. Let its page menu
+  // button start a drag, while a press without movement still opens the menu.
+  const singleTabGrip = tabs.size === 1 &&
+      event.target.closest('[data-page-menu],#classicPageMenu');
+  if (!singleTabGrip && event.target.closest('button,input,select,textarea')) return;
+  const tab = targetBand === classicAddress && singleTabGrip ?
+      classicAddress : event.target.closest(selector);
+  if (!tab || !targetBand.contains(tab)) return;
+  const id = (tab === classicAddress ? tabs.values().next().value :
+      tabs.get(tabId(tab)))?.guestTabId;
   if (!id) return;
   const rect = tab.getBoundingClientRect();
   const offset = event.clientX - rect.left;

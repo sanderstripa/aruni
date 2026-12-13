@@ -256,7 +256,7 @@ class SonectHomeHandler : public content::WebUIMessageHandler,
     } else if (action == "home.navigate" && payload.is_string()) {
       const auto* provider = profile.GetPrefs()->GetDict(kSettingsPref).FindString("homeProvider");
       Open(id, ResolveAddress(payload.GetString(), provider ? *provider : "google"),
-           WindowOpenDisposition::CURRENT_TAB);
+           WindowOpenDisposition::kCurrentTab);
     } else if (action == "home.voice.cancel") {
       CancelVoice();
       ResolveJavascriptCallback(id, base::Value());

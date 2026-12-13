@@ -204,11 +204,13 @@ def plan(source):
         {command:6,label:en?"Clear browsing data…":"Очистить данные браузера…",accelerator:"Ctrl+Shift+Delete"},
         {type:"separator"},
         {command:3,label:en?"New tab":"Новая вкладка"},
+        {command:7,label:en?"New window":"Новое окно",accelerator:"Ctrl+N"},
         {command:4,label:en?"New incognito tab":"Новая вкладка инкогнито"},
       ],x,y);
       if(command===1)return shell.openSettingsWindow();
       if(command===2)return emit("openDownloads");
       if(command===3)return shell.newTab();
+      if(command===7)return invoke("browser.newWindow");
       if(command===4)return shell.newIncognito();
       if(command===5||command===6)return shell.openHistory(command===6);
     },''')
@@ -373,9 +375,9 @@ def plan(source):
         '      "sonect_vpn_host_win.cc",\n      "sonect_vpn_host_win.h",\n'
         '    ]\n    libs = [ "dwmapi.lib", "oleacc.lib", "shcore.lib" ]\n  }\n\n'
         '  if (is_mac) {\n    sources += [ "webui_browser_window_mac.mm" ]\n  }')
-    text = replace_once(text, '    "//chrome/browser:browser_public_dependencies",',
+    text = replace_once(text, '    "//chrome/browser/app_mode",',
         '    "//base/version_info",\n    "//base:i18n",\n    "//chrome/browser:browser_process",\n'
-        '    "//chrome/browser:browser_public_dependencies",\n'
+        '    "//chrome/browser/app_mode",\n'
         '    "//chrome/browser/profiles:profile_util",\n'
         '    "//chrome/browser/ui/navigator",')
     text = replace_once(text, '    "//chrome/browser/ui/navigator",',
@@ -405,7 +407,7 @@ def plan(source):
         '    "//chrome/browser/profiles/keep_alive",\n'
         '    "//components/password_manager/core/browser/import:importer",\n'
         '    "//components/user_data_importer/content",\n'
-        '    "//components/user_data_importer/utility",\n'
+        '    "//components/user_data_importer/utility:bookmarks",\n'
         '    "//components/sessions",\n'
         '    "//sql",\n'
         '    "//crypto",\n'
@@ -479,6 +481,24 @@ def plan(source):
         "  if (!target_id) {\n    return false;\n  }")
     text = replace_once(text, '  CHECK(bounds_opt) << "Active drop target must have cached bounds";',
         "  if (!bounds_opt || bounds_opt->IsEmpty()) {\n    return false;\n  }")
+    text = replace_once(text, """  if (ShouldDragWholeWindow()) {
+    StartWindowDrag(dragged_window_, params_.start_point);
+  }""", """  if (ShouldDragWholeWindow()) {
+    // The first event delivered by the toolbar can already be over another
+    // window. Check it before starting a move loop that needs a later event.
+    if (ShouldTearOff(params_.start_point)) {
+      if (auto* target = FindReattachmentTargetAtPoint(params_.start_point)) {
+        pending_reattachment_ = PendingReattachment{
+            .window_id = target->window_id(),
+            .target_id = target->id(),
+            .screen_point = params_.start_point,
+        };
+        CompleteReattachment();
+        return base::ok();
+      }
+    }
+    StartWindowDrag(dragged_window_, params_.start_point);
+  }""")
     writes[name] = text.encode()
     name = "chrome/common/chrome_features.cc"
     net_build = "chrome/browser/net/BUILD.gn"
@@ -543,7 +563,8 @@ def plan(source):
     writes[name] = metadata.encode()
     writes["chrome/app/theme/chromium/win/chromium.ico"] = (ROOT / "ui/sonect-app-icon.ico").read_bytes()
     name = history_dir + "BUILD.gn"
-    text = replace_once(originals[name], '  if (enable_dice_support) {',
+    android_history = '  if (is_android) {\n    sources += [ "history_ui_platform_handlers_android.cc" ]'
+    text = replace_once(originals[name], android_history,
         '  if (is_win) {\n'
         '    sources += [ "sonect_history_handler.cc", "sonect_history_handler.h" ]\n'
         '    deps += [\n'
@@ -551,7 +572,7 @@ def plan(source):
         '      "//chrome/browser/resources/webui_browser:resources",\n'
         '      "//components/history/core/common",\n'
         '    ]\n  }\n\n'
-        '  if (enable_dice_support) {')
+        + android_history)
     writes[name] = text.encode()
     name = history_dir + "history_ui.cc"
     text = replace_once(originals[name], '#include "chrome/grit/history_resources_map.h"',
@@ -609,7 +630,7 @@ def plan(source):
     writes[name] = text.encode()
     name = "chrome/browser/net/proxy_config_monitor.cc"
     text = replace_once(originals[name], "#include <utility>",
-        '#include <set>\n#include <utility>\n\n#include "base/no_destructor.h"\n'
+        '#include <set>\n#include <utility>\n\n#include "base/memory/raw_ptr.h"\n#include "base/no_destructor.h"\n'
         '#include "components/prefs/pref_service.h"\n'
         '#include "components/proxy_config/proxy_config_pref_names.h"')
     text = replace_once(text, "using content::BrowserThread;", """using content::BrowserThread;
@@ -617,7 +638,7 @@ def plan(source):
 namespace {
 struct SonectProxyState {
   std::optional<net::ProxyConfigWithAnnotation> config;
-  std::set<ProxyConfigMonitor*> profile_monitors;
+  std::set<raw_ptr<ProxyConfigMonitor>> profile_monitors;
 };
 
 SonectProxyState& GetSonectProxyState() {
@@ -641,7 +662,7 @@ void ProxyConfigMonitor::SetSonectProxyConfig(
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   auto& state = GetSonectProxyState();
   state.config = std::move(config);
-  for (auto* monitor : state.profile_monitors) {
+  for (const auto& monitor : state.profile_monitors) {
     net::ProxyConfigWithAnnotation native_config;
     auto availability = monitor->proxy_config_service_->GetLatestProxyConfig(&native_config);
     if (availability != net::ProxyConfigService::CONFIG_PENDING || monitor->GetSonectProxyConfig()) {
@@ -649,13 +670,17 @@ void ProxyConfigMonitor::SetSonectProxyConfig(
     }
   }
 }""")
-    text = replace_once(text, "  DCHECK(profile);", "  DCHECK(profile);\n"
+    profile_check = "  CHECK(profile, base::NotFatalUntil::M161);"
+    text = replace_once(text, profile_check, profile_check + "\n"
         "  sonect_profile_prefs_ = profile->GetPrefs();\n"
         "  GetSonectProxyState().profile_monitors.insert(this);")
     text = replace_once(text, "  proxy_config_service_->RemoveObserver(this);",
         "  if (sonect_profile_prefs_) GetSonectProxyState().profile_monitors.erase(this);\n"
         "  proxy_config_service_->RemoveObserver(this);")
-    text = replace_once(text, "  net::ProxyConfigWithAnnotation proxy_config;",
+    proxy_config = ("#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)\n\n"
+                    "  net::ProxyConfigWithAnnotation proxy_config;")
+    text = replace_once(text, proxy_config,
+        "#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)\n\n"
         "  if (const auto* override_config = GetSonectProxyConfig()) {\n"
         "    network_context_params->initial_proxy_config = *override_config;\n    return;\n  }\n\n"
         "  net::ProxyConfigWithAnnotation proxy_config;")
@@ -667,18 +692,21 @@ void ProxyConfigMonitor::SetSonectProxyConfig(
         "      continue;\n    }")
     writes[name] = text.encode()
     name = home_dir + "BUILD.gn"
-    text = replace_once(originals[name], '  public = [ "new_tab_page_handler.h" ]',
-        '  if (is_win) {\n'
-        '    sources += [ "sonect_home_handler.cc", "sonect_home_handler.h" ]\n  }\n'
-        '  public = [ "new_tab_page_handler.h" ]')
-    text = replace_once(text, '    "//chrome/browser/contextual_search",',
-        '    "//chrome/browser/bookmarks",\n'
+    home_impl = 'source_set("impl") {\n  sources = [ "new_tab_page_ui.cc" ]'
+    text = replace_once(originals[name], home_impl, home_impl +
+        '\n  if (is_win) {\n'
+        '    sources += [ "sonect_home_handler.cc", "sonect_home_handler.h" ]\n'
+        '  }')
+    home_deps = '    "//chrome/browser/resources/new_tab_shared:resources",'
+    text = replace_once(text, home_deps, home_deps +
+        '\n    "//chrome/browser/bookmarks",\n'
         '    "//chrome/browser/content_settings:content_settings_factory",\n'
-        '    "//chrome/browser/contextual_search",\n'
         '    "//chrome/browser/resources/webui_browser:resources",\n'
         '    "//components/bookmarks/browser",\n'
         '    "//components/content_settings/core/browser",\n'
-        '    "//components/url_formatter",')
+        '    "//components/url_formatter",\n'
+        '    "//net/traffic_annotation",\n'
+        '    "//services/network/public/cpp",')
     writes[name] = text.encode()
     name = home_dir + "new_tab_page_ui.cc"
     text = replace_once(originals[name], '#include "chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.h"',
@@ -686,6 +714,7 @@ void ProxyConfigMonitor::SetSonectProxyConfig(
         '#if defined(_WIN32)\n'
         '#include "chrome/browser/ui/webui/new_tab_page/sonect_home_handler.h"\n'
         '#include "chrome/grit/webui_browser_resources.h"\n'
+        '#include "content/public/browser/web_ui_message_handler.h"\n'
         '#endif')
     home_assets = (
         "geometry.css", "home-i18n.js", "home-native.js", "home.css", "home.html", "home.js",
@@ -697,12 +726,16 @@ void ProxyConfigMonitor::SetSonectProxyConfig(
         f'      IDR_WEBUI_BROWSER_SOULU_{re.sub(r"[^A-Z0-9]", "_", path.upper())});\n'
         for path in home_assets
     )
-    text = replace_once(text, '      profile_, session_allows_drag_and_drop);',
-        '      profile_, session_allows_drag_and_drop);\n'
-        '#if BUILDFLAG(IS_WIN)\n' + home_resources +
+    ntp_source = ('  CreateAndAddNewTabPageUiHtmlSource(profile_,\n'
+                  '                                     handlers_->session_allows_drag_and_drop());')
+    text = replace_once(text, ntp_source,
+        '#if BUILDFLAG(IS_WIN)\n'
+        '  auto* source = CreateAndAddNewTabPageUiHtmlSource(\n'
+        '      profile_, handlers_->session_allows_drag_and_drop());\n'
+        + home_resources +
         '  source->SetDefaultResource(IDR_WEBUI_BROWSER_SOULU_HOME_HTML);\n'
         '  web_ui->AddMessageHandler(CreateSonectHomeHandler());\n'
-        '#endif')
+        '#else\n' + ntp_source + '\n#endif')
     writes[name] = text.encode()
     # --- Oki 2026-12-05: launch fixes for the first native run ---
     # Privileged shell keeps Trusted Types: tab templates go through the HTML
@@ -890,7 +923,7 @@ def _sonect_fixes_1089(writes, originals):
     name = "testing/variations/fieldtrial_testing_config.json"
     text = originals[name]
     start = text.index('    "OmniboxEverywhere": [\n')
-    end = text.index('    "OmniboxFuseboxAsyncInflation": [\n')
+    end = text.index('    "OmniboxFuseboxPopupVariations": [\n', start)
     study = text[start:end]
     if text.count('"OmniboxEverywhere"') != 2 or study.count('"OmniboxEverywhere"') != 2:
         raise ValueError("Unexpected OmniboxEverywhere field trial layout")
@@ -1019,8 +1052,7 @@ def _sonect_branding(source, originals, writes):
     bundle("chrome/app/chromium_strings.grd", ["chrome/app/settings_chromium_strings.grdp"],
            True, "chromium_strings")
     bundle("chrome/app/generated_resources.grd",
-           [f"chrome/app/{n}.grdp" for n in ("extensions_strings", "settings_strings",
-                                             "chromeos_strings", "os_settings_strings")],
+           ["chrome/app/extensions_strings.grdp", "chrome/app/settings_strings.grdp"],
            False, "generated_resources")
 
 

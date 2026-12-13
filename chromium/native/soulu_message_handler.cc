@@ -3389,16 +3389,16 @@ void SouluMessageHandler::Request(const base::ListValue& args) {
         return;
       }
       WindowOpenDisposition disposition;
-      if (*mode == "current") disposition = WindowOpenDisposition::CURRENT_TAB;
-      else if (*mode == "new") disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
-      else if (*mode == "background") disposition = WindowOpenDisposition::NEW_BACKGROUND_TAB;
+      if (*mode == "current") disposition = WindowOpenDisposition::kCurrentTab;
+      else if (*mode == "new") disposition = WindowOpenDisposition::kNewForegroundTab;
+      else if (*mode == "background") disposition = WindowOpenDisposition::kNewBackgroundTab;
       else if (*mode == "incognito" && chrome::IsCommandEnabled(browser_, IDC_NEW_INCOGNITO_WINDOW)) {
-        disposition = WindowOpenDisposition::OFF_THE_RECORD;
+        disposition = WindowOpenDisposition::kOffTheRecord;
       } else {
         fail("This reading-mode link action is unavailable");
         return;
       }
-      if (disposition == WindowOpenDisposition::CURRENT_TAB) reader->second.active = false;
+      if (disposition == WindowOpenDisposition::kCurrentTab) reader->second.active = false;
       Reply(id, true, base::Value(site()));
       ScheduleState();
       NavigateParams params(browser_, target, ui::PAGE_TRANSITION_LINK);
@@ -3956,7 +3956,7 @@ void SouluMessageHandler::Request(const base::ListValue& args) {
       chrome::ExecuteCommand(browser_, IDC_NEW_TAB);
     } else {
       NavigateParams params(browser_, url, ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
-      params.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
+      params.disposition = WindowOpenDisposition::kNewForegroundTab;
       Navigate(&params);
     }
     ok();
@@ -3965,6 +3965,15 @@ void SouluMessageHandler::Request(const base::ListValue& args) {
   if (action == "browser.home" && active) {
     Reply(id, true, base::Value());
     chrome::ExecuteCommand(browser_, IDC_HOME);
+    return;
+  }
+  if (action == "browser.newWindow") {
+    if (!chrome::IsCommandEnabled(browser_, IDC_NEW_WINDOW)) {
+      fail("A new window is unavailable");
+      return;
+    }
+    ok();
+    chrome::ExecuteCommand(browser_, IDC_NEW_WINDOW);
     return;
   }
   if (action == "browser.newIncognito") {
@@ -4098,7 +4107,7 @@ void SouluMessageHandler::Request(const base::ListValue& args) {
                        ? "chrome://history/soulu/history.html?clear"
                        : "chrome://history/soulu/history.html");
     NavigateParams params(browser_, url, ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
-    params.disposition = WindowOpenDisposition::SINGLETON_TAB;
+    params.disposition = WindowOpenDisposition::kSingletonTab;
     Navigate(&params);
     ok();
     return;
@@ -4115,8 +4124,8 @@ void SouluMessageHandler::Request(const base::ListValue& args) {
     }
     NavigateParams params(browser_, url, ui::PAGE_TRANSITION_LINK);
     params.disposition = options->FindBool("background").value_or(false)
-                             ? WindowOpenDisposition::NEW_BACKGROUND_TAB
-                             : WindowOpenDisposition::NEW_FOREGROUND_TAB;
+                             ? WindowOpenDisposition::kNewBackgroundTab
+                             : WindowOpenDisposition::kNewForegroundTab;
     Navigate(&params);
     ok();
     return;
@@ -4307,7 +4316,7 @@ void SouluMessageHandler::Request(const base::ListValue& args) {
         !opened.is_empty() && opened.spec() != "about:blank" &&
         opened.spec() != "chrome://newtab/" && opened.spec() != "chrome://new-tab-page/") {
       NavigateParams params(browser_, url, ui::PAGE_TRANSITION_TYPED);
-      params.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
+      params.disposition = WindowOpenDisposition::kNewForegroundTab;
       Navigate(&params);
     } else {
       active->GetController().LoadURL(url, content::Referrer(), ui::PAGE_TRANSITION_TYPED, "");
@@ -4837,11 +4846,18 @@ void SouluMessageHandler::StartPasswordFileImport(base::Value request_id, base::
         for (const auto& entry : presenter->GetSavedPasswords())
           existing.insert(key(entry.GetURL(), base::UTF16ToUTF8(entry.username)));
         std::set<std::string> seen;
-        for (const auto& row : password_manager::CSVPasswordSequence(std::move(csv))) {
-          if (row.GetParseStatus() != password_manager::CSVPassword::Status::kOK ||
-              !row.GetURL().has_value()) continue;
-          const auto id = key(row.GetURL().value(), row.GetUsername());
-          if (existing.contains(id) && seen.insert(id).second) ++self->import_password_known_;
+        if (auto rows = password_manager::CSVPasswordSequence::Create(csv);
+            rows.has_value()) {
+          while (auto row = rows->NextPassword()) {
+            if (row->GetParseStatus() != password_manager::CSVPassword::Status::kOK ||
+                !row->GetURL().has_value()) {
+              continue;
+            }
+            const auto id = key(row->GetURL().value(), row->GetUsername());
+            if (existing.contains(id) && seen.insert(id).second) {
+              ++self->import_password_known_;
+            }
+          }
         }
         self->password_importer_ = std::make_unique<password_manager::PasswordImporter>(*presenter);
         self->password_importer_->Import(path, password_manager::PasswordForm::Store::kProfileStore,
@@ -4991,7 +5007,7 @@ void SouluMessageHandler::OpenImportedTabs(const base::FilePath& target_path,
             continue;
           }
           NavigateParams navigation(window, url, ui::PAGE_TRANSITION_LINK);
-          navigation.disposition = WindowOpenDisposition::NEW_BACKGROUND_TAB;
+          navigation.disposition = WindowOpenDisposition::kNewBackgroundTab;
           Navigate(&navigation);
           if (navigation.navigated_or_inserted_contents) ++imported;
           else ++failed;
@@ -5328,13 +5344,13 @@ void SouluMessageHandler::StartVideoAuthorization(base::Value id) {
     return;
   }
   video_auth_request_.reset();
-  base::Base64UrlEncode(base::RandBytesAsVector(32), base::Base64UrlEncodePolicy::OMIT_PADDING,
-                       &video_auth_verifier_);
-  base::Base64UrlEncode(base::RandBytesAsVector(32), base::Base64UrlEncodePolicy::OMIT_PADDING,
-                       &video_auth_state_);
-  std::string challenge;
-  base::Base64UrlEncode(crypto::SHA256HashString(video_auth_verifier_),
-                       base::Base64UrlEncodePolicy::OMIT_PADDING, &challenge);
+  video_auth_verifier_ = base::Base64UrlEncode(
+      base::RandBytesAsVector(32), base::Base64UrlEncodePolicy::OMIT_PADDING);
+  video_auth_state_ = base::Base64UrlEncode(
+      base::RandBytesAsVector(32), base::Base64UrlEncodePolicy::OMIT_PADDING);
+  const auto challenge = base::Base64UrlEncode(
+      crypto::SHA256HashString(video_auth_verifier_),
+      base::Base64UrlEncodePolicy::OMIT_PADDING);
   video_auth_expiration_ = base::TimeTicks::Now() + base::Minutes(10);
   base::DictValue result;
   result.Set("url", base::StrCat({"https://oauth.yandex.ru/authorize?client_id=", kVideoOAuthClient,

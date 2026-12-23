@@ -21,11 +21,11 @@ def replace_once(text, before, after):
 
 
 def plan(source):
-    expected = json.loads((HERE / "upstream-files.json").read_text())
+    expected = json.loads((HERE / "upstream-files.json").read_text(encoding="utf-8"))
     previous = {}
     marker = source / "ARUNI-SOURCE.json"
     if marker.exists():
-        previous = json.loads(marker.read_text())["files"]
+        previous = json.loads(marker.read_text(encoding="utf-8"))["files"]
         for name, sha in previous.items():
             if Path(name).is_absolute() or ".." in Path(name).parts:
                 raise ValueError("Unsafe path in prior overlay manifest")
@@ -42,7 +42,7 @@ def plan(source):
         if digest(data) != sha:
             if name not in previous:
                 raise ValueError(f"Upstream file differs from lock: {name}")
-            revision = json.loads((HERE / "source-lock.json").read_text())["chromium"]["revision"]
+            revision = json.loads((HERE / "source-lock.json").read_text(encoding="utf-8"))["chromium"]["revision"]
             data = subprocess.check_output(["git", "show", f"{revision}:{name}"], cwd=source)
             if digest(data) != sha:
                 raise ValueError(f"Pristine git source differs from lock: {name}")
@@ -325,7 +325,7 @@ def plan(source):
         if path.name.startswith("aruni_home_"):
             directory = home_dir
         writes[directory + path.name] = path.read_bytes()
-    version = (HERE / "VERSION").read_text().strip()
+    version = (HERE / "VERSION").read_text(encoding="utf-8").strip()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError(f"Invalid Aruni version: {version!r}")
     writes[native_dir + "aruni_version.h"] = (
@@ -1156,7 +1156,7 @@ def prepare(source, check=False):
     writes = plan(source)  # Verify every anchor before changing any source.
     report = {
         "stage": "source-overlay-only",
-        "chromium": json.loads((HERE / "source-lock.json").read_text())["chromium"],
+        "chromium": json.loads((HERE / "source-lock.json").read_text(encoding="utf-8"))["chromium"],
         "files": {name: digest(data) for name, data in sorted(writes.items())},
         "reference_ui": {p.relative_to(ROOT / "ui").as_posix(): digest(p.read_bytes())
                          for p in sorted((ROOT / "ui").rglob("*")) if p.is_file()},
@@ -1170,7 +1170,7 @@ def prepare(source, check=False):
             if destination.is_file() and destination.read_bytes() == data:
                 continue
             destination.write_bytes(data)
-        (source / "ARUNI-SOURCE.json").write_text(json.dumps(report, indent=2) + "\n")
+        (source / "ARUNI-SOURCE.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
 
 

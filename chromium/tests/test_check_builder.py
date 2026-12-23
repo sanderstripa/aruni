@@ -19,8 +19,8 @@ class WindowsSdkDetection(unittest.TestCase):
             debugger = sdk / "Debuggers" / "x64" / "dbghelp.dll"
             header.parent.mkdir(parents=True)
             debugger.parent.mkdir(parents=True)
-            header.write_text("sdk")
-            debugger.write_text("dbg")
+            header.write_text("sdk", encoding="utf-8")
+            debugger.write_text("dbg", encoding="utf-8")
             limits = {"sdk_version": "10.0.28000.0"}
             with mock.patch.dict(os.environ, {"WINDOWSSDKDIR": str(sdk)}, clear=False):
                 root, found_header, found_debugger = module.find_windows_sdk(limits)
@@ -29,14 +29,14 @@ class WindowsSdkDetection(unittest.TestCase):
             self.assertEqual(found_debugger, debugger)
 
     def test_default_report_stays_out_of_the_clone(self):
-        source = (HERE / "check_builder.py").read_text()
+        source = (HERE / "check_builder.py").read_text(encoding="utf-8")
         self.assertIn('Path(args.work_root) / "chromium-environment.json"', source)
         self.assertNotIn("chromium-environment.json\", encoding", source)
 
 
 class OverlayBuildDeps(unittest.TestCase):
     def test_tab_strip_dep_uses_types_target(self):
-        source = (HERE / "prepare_source.py").read_text()
+        source = (HERE / "prepare_source.py").read_text(encoding="utf-8")
         self.assertIn("//components/browser_apis/tab_strip/types", source)
         self.assertNotIn('"//components/browser_apis/tab_strip"', source)
 

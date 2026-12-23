@@ -55,6 +55,9 @@ jobs:
         run: |
           python chromium/check_builder.py --work-root C:\aruni-build --report-only
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (Test-Path -LiteralPath C:\aruni-build\chromium-environment.json) {
+            Copy-Item -LiteralPath C:\aruni-build\chromium-environment.json -Destination chromium-environment.json -Force
+          }
           '### Chromium development status' >> $env:GITHUB_STEP_SUMMARY
           'These are source/transport checks. No browser compilation or runtime acceptance is implied.' >> $env:GITHUB_STEP_SUMMARY
           if ([string]::IsNullOrWhiteSpace($env:ARUNI_RUNNER_CONFIG)) {
@@ -65,7 +68,7 @@ jobs:
         with:
           name: chromium-source-checks-${{ github.sha }}
           path: |
-            C:\aruni-build\chromium-environment.json
+            chromium-environment.json
             chromium-source-check.json
           retention-days: 7
 
@@ -141,11 +144,23 @@ jobs:
         env:
           ARUNI_BUILD_ROOT: ${{ vars.ARUNI_CHROMIUM_WORK_ROOT || 'C:\aruni-build' }}
         run: ./chromium/build-windows.ps1 -WorkRoot $env:ARUNI_BUILD_ROOT -Jobs 8
+      - name: Stage builder reports inside the workspace
+        if: always()
+        shell: pwsh
+        env:
+          ARUNI_BUILD_ROOT: ${{ vars.ARUNI_CHROMIUM_WORK_ROOT || 'C:\aruni-build' }}
+        run: |
+          foreach ($name in @('chromium-environment.json', 'chromium-build-result.json')) {
+            $source = Join-Path $env:ARUNI_BUILD_ROOT $name
+            if (Test-Path -LiteralPath $source) {
+              Copy-Item -LiteralPath $source -Destination $name -Force
+            }
+          }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: chromium-native-build-report-${{ github.sha }}
           path: |
-            ${{ vars.ARUNI_CHROMIUM_WORK_ROOT || 'C:\aruni-build' }}\chromium-environment.json
-            ${{ vars.ARUNI_CHROMIUM_WORK_ROOT || 'C:\aruni-build' }}\chromium-build-result.json
+            chromium-environment.json
+            chromium-build-result.json
           retention-days: 14

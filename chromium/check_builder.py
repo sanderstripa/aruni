@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 
-LOCK = json.loads((Path(__file__).parent / "source-lock.json").read_text())
+LOCK = json.loads((Path(__file__).parent / "source-lock.json").read_text(encoding="utf-8"))
 KITS_ROOT_KEY = r"SOFTWARE\WOW6432Node\Microsoft\Windows Kits\Installed Roots"
 
 

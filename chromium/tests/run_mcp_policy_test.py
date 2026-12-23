@@ -16,13 +16,15 @@ def main():
         return 0
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
-        (root / "aruni_mcp_policy.h").write_text((NATIVE / "aruni_mcp_policy.h").read_text())
-        source = (NATIVE / "aruni_mcp_policy.cc").read_text().replace(
+        (root / "aruni_mcp_policy.h").write_text(
+            (NATIVE / "aruni_mcp_policy.h").read_text(encoding="utf-8"), encoding="utf-8")
+        source = (NATIVE / "aruni_mcp_policy.cc").read_text(encoding="utf-8").replace(
             '#include "chrome/browser/ui/webui_browser/aruni_mcp_policy.h"',
             '#include "aruni_mcp_policy.h"',
         )
-        (root / "aruni_mcp_policy.cc").write_text(source)
-        (root / "mcp_policy_test.cc").write_text((HERE / "tests" / "mcp_policy_test.cc").read_text())
+        (root / "aruni_mcp_policy.cc").write_text(source, encoding="utf-8")
+        (root / "mcp_policy_test.cc").write_text(
+            (HERE / "tests" / "mcp_policy_test.cc").read_text(encoding="utf-8"), encoding="utf-8")
         binary = root / "mcp_policy_test"
         subprocess.check_call(
             [compiler, "-std=c++20", "-O0", "-Wall", "-Wextra",

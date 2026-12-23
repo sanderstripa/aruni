@@ -40,6 +40,7 @@ $core=(Resolve-Path -LiteralPath $CoreRoot).Path
 foreach($required in @('adapters/aruni/adapter_windows.go','cmd/aruni/main_windows.go','products/aruni.json','core/web/aruni-theme.css')){
  if(!(Test-Path -LiteralPath (Join-Path $core $required))){throw "Pinned installer core is missing $required"}
 }
+& (Join-Path $PSScriptRoot 'sync-aruni-installer-product.ps1') -CoreRoot $core
 $sourceCommit=(git -C $repo rev-parse HEAD).Trim()
 & (Join-Path $core 'build.ps1') -Product 'aruni' -PayloadPath $PayloadPath -Version $Version -OutFile $OutFile -ExtensionPath $ExtensionPath -ExpectedExecutable $ExpectedExecutable -ProductCommit $sourceCommit -Go $Go
 if($LASTEXITCODE){throw 'Shared installer build failed'}

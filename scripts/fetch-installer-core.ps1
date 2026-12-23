@@ -11,6 +11,10 @@ if(!(Test-Path (Join-Path $Destination '.git'))){
  if($LASTEXITCODE){throw 'Core remote setup failed'}
 }
 $current=git -C $Destination rev-parse HEAD 2>$null
+$productConfig=Join-Path $Destination (Join-Path $pin.path 'products/aruni.json')
+if(Test-Path -LiteralPath $productConfig){
+ git -C $Destination checkout -- $pin.path/products/aruni.json 2>$null
+}
 if($current -ne $pin.commit){
  if(git -C $Destination status --porcelain --untracked-files=no){throw 'Shared core has local source changes'}
  git -C $Destination fetch --depth 1 origin $pin.commit | Out-Host
@@ -19,4 +23,6 @@ if($current -ne $pin.commit){
  if($LASTEXITCODE){throw 'Pinned installer core checkout failed'}
 }
 if((git -C $Destination rev-parse HEAD) -ne $pin.commit){throw 'Installer core revision mismatch'}
-Write-Output (Join-Path $Destination $pin.path)
+$coreRoot=Join-Path $Destination $pin.path
+& (Join-Path $PSScriptRoot 'sync-aruni-installer-product.ps1') -CoreRoot $coreRoot
+Write-Output $coreRoot

@@ -21,6 +21,13 @@ class SharedInstallerWiring(unittest.TestCase):
         wrapper = (ROOT / "chromium/build-installer.ps1").read_text(encoding="utf-8")
         self.assertIn("scripts/build-connect-installer.ps1", wrapper)
         self.assertIn("scripts/write-sha256sums.ps1", wrapper)
+        sync = (ROOT / "scripts/sync-aruni-installer-product.ps1").read_text(encoding="utf-8")
+        self.assertIn("chromium/VERSION", sync)
+        self.assertIn("chromium/source-lock.json", sync)
+        fetch = (ROOT / "scripts/fetch-installer-core.ps1").read_text(encoding="utf-8")
+        self.assertIn("sync-aruni-installer-product.ps1", fetch)
+        build = (ROOT / "scripts/build-connect-installer.ps1").read_text(encoding="utf-8")
+        self.assertIn("sync-aruni-installer-product.ps1", build)
         self.assertNotIn("prepare_installer.py", wrapper)
         self.assertNotIn("-Product soulu", wrapper)
 

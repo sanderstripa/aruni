@@ -108,6 +108,23 @@
       onFailure() {},
     });
   };
+  const actionLabel = (tool, en) => {
+    const labels = {
+      click: ['Нажатие', 'Click'],
+      type: ['Ввод текста', 'Type text'],
+      download: ['Скачивание', 'Download'],
+      upload: ['Загрузка файла', 'Upload file'],
+      navigate: ['Переход', 'Navigate'],
+      tab_open: ['Открыть вкладку', 'Open tab'],
+      tab_close: ['Закрыть вкладку', 'Close tab'],
+      tabs_list: ['Список вкладок', 'List tabs'],
+      page_read: ['Прочитать страницу', 'Read page'],
+      screenshot: ['Снимок экрана', 'Screenshot'],
+    };
+    const pair = labels[tool];
+    if (!pair) return tool || '—';
+    return en ? pair[1] : pair[0];
+  };
   const renderConfirm = (state, en) => {
     const node = confirmBox();
     const prompt = state?.mcpConfirmPrompt;
@@ -120,7 +137,7 @@
     node.querySelector('.aruni-ai-confirm-site').textContent =
       (en ? 'Site: ' : 'Сайт: ') + (prompt.site || '—');
     node.querySelector('.aruni-ai-confirm-action').textContent =
-      (en ? 'Action: ' : 'Действие: ') + (prompt.action || prompt.tool || '—');
+      (en ? 'Action: ' : 'Действие: ') + actionLabel(prompt.tool || prompt.action, en);
     node.querySelector('.aruni-ai-confirm-element').textContent =
       (en ? 'Element: ' : 'Элемент: ') + (prompt.element || '—');
     node.querySelector('.aruni-ai-confirm-client').textContent =

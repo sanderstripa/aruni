@@ -282,6 +282,12 @@ class SettingsSnippetTests(unittest.TestCase):
         confirm_ui = (HERE.parent / "ui" / "ai-profile.js").read_text(encoding="utf-8")
         self.assertIn("mcpConfirmPrompt", confirm_ui)
         self.assertIn("browser.mcp.confirm", confirm_ui)
+        self.assertIn("Нажатие", confirm_ui)
+        self.assertIn("Ввод текста", confirm_ui)
+        self.assertIn("Скачивание", confirm_ui)
+        self.assertIn("Загрузка файла", confirm_ui)
+        self.assertIn("Type text", confirm_ui)
+        self.assertIn("Upload file", confirm_ui)
 
     def test_ai_profile_is_listed_and_not_created_hidden(self):
         handler = (HERE / "native" / "aruni_message_handler.cc").read_text(encoding="utf-8")

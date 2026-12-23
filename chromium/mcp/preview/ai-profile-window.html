@@ -37,7 +37,7 @@
   <div class="aruni-ai-confirm" hidden role="dialog" aria-modal="true">
     <strong>Подтвердите действие агента</strong>
     <p class="aruni-ai-confirm-site">Сайт: https://shop.example</p>
-    <p class="aruni-ai-confirm-action">Действие: click</p>
+    <p class="aruni-ai-confirm-action">Действие: Нажатие</p>
     <p class="aruni-ai-confirm-element">Элемент: Отправить</p>
     <p class="aruni-ai-confirm-client">Клиент: Hermes</p>
     <div class="aruni-ai-confirm-actions">
@@ -54,10 +54,10 @@
     const confirm = params.get('confirm');
     const prompt = document.querySelector('.aruni-ai-confirm');
     const kinds = {
-      submit: {ru: ['click', 'Отправить'], en: ['click', 'Send']},
-      purchase: {ru: ['click', 'Оплатить заказ'], en: ['click', 'Pay for order']},
-      download: {ru: ['download', 'Счёт invoice.pdf'], en: ['download', 'Invoice invoice.pdf']},
-      upload: {ru: ['upload', 'note.txt'], en: ['upload', 'note.txt']},
+      submit: {ru: ['Нажатие', 'Отправить'], en: ['Click', 'Send']},
+      purchase: {ru: ['Нажатие', 'Оплатить заказ'], en: ['Click', 'Pay for order']},
+      download: {ru: ['Скачивание', 'Счёт invoice.pdf'], en: ['Download', 'Invoice invoice.pdf']},
+      upload: {ru: ['Загрузка файла', 'note.txt'], en: ['Upload file', 'note.txt']},
     };
     if (confirm && kinds[confirm]) {
       prompt.hidden = false;

@@ -68,7 +68,7 @@ build and installer procedure.
 | `ui/` | Aruni interface (HTML, CSS, JS), fonts, branding, third-party scripts |
 | `vpn/` | VPN helper and native host |
 | `adblock/` | Ad-blocking engine (Rust) and filter lists used by the Chromium build |
-| `installer/` | Installer assets and typography metrics |
+| `installer-core.json` | Pin of the shared CONNECT installer core used to build the Windows installer |
 | `scripts/` | Branding, typography, VPN component and runtime preparation scripts |
 
 ---

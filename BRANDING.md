@@ -30,29 +30,13 @@ a separately pinned old shortcut or an icon in a running Explorer process;
 unpin/re-pin or Explorer refresh may be needed on an upgraded machine. The
 installer does not delete users' unrelated pinned shortcuts.
 
-## Native installer
+## Shared installer
 
-`installer/setup.cpp` draws the background, soft ribbons, text, gradient pill
-buttons, minimize/close controls and launch checkbox with GDI+. It embeds only
-the new transparent logo and actual NSIS payload. Old baked-screen PNGs are
-deleted and cannot be pulled into the build.
-
-The window is 524 x 381 at 100% scaling, matching the supplied panel. Its
-720 x 524 design coordinates scale with monitor DPI; the visible corner radius
-is approximately 12px at 100%. Welcome, installing and finished retain
-the concept's wording and placement. The installing screen waits for actual
-payload exit status rather than presenting invented percentage progress. Its
-background uses the concept's diffuse light without the welcome/finish ribbons.
-An error/retry state is retained solely for installation failures.
-
-The finish page remains open until Done; launch is checked by default and can
-be toggled by mouse/keyboard. Enter activates the focused launch toggle or the
-focused control; Escape closes. Native owner-drawn buttons retain tab stops and
-accessible names. Focus outlines appear only for keyboard navigation. Per-monitor
-DPI changes reposition all controls. Background
-dragging remains active during extraction. Buffered painting avoids black layers,
-text baked into images and checkbox erase patches. Cancellation joins payload
-preparation before releasing the job and temporary file.
+The Windows installer is built from the pinned CONNECT installer core
+(`installer-core.json`) with `-Product aruni`. The four-stage window is
+language, install options, progress and done. Uninstall uses the guided removal
+screen and wipes Aruni data. The installer icon is `ui/aruni-installer-icon.ico`,
+which matches `products/aruni.ico` in the pinned core.
 
 ## Validation
 

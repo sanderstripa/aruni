@@ -72,16 +72,19 @@ autoninja -C out/AruniRel chrome mini_installer_archive
 
 `build-installer.ps1` packages `Chrome-bin` from the `mini_installer_archive`
 output together with the VPN runtime, the ad blocker library and the speech
-runtime, then builds the installer with the pinned installer core:
+runtime, then builds the installer with the pinned shared installer core
+(`scripts/build-connect-installer.ps1 -Product aruni`):
 
 ```powershell
-./chromium/build-installer.ps1 -ChromiumOut <out\AruniRel> -InstallerCheckout <installer checkout> `
+./chromium/build-installer.ps1 -ChromiumOut <out\AruniRel> `
   -VpnRuntime <vpn-native> -AdblockDll <aruni_adblock.dll> -SpeechDll <aruni_home_speech.dll> `
   -OutputDirectory <empty output directory>
 ```
 
-The output is `Aruni-<version>-Preview-Release-x64.exe` and a runtime payload
-ZIP. The installer's file version must match `source-lock.json`.
+An optional `-InstallerCheckout` may point at a clean checkout of the pinned
+CONNECT revision. The output is `Aruni-<version>-Preview-Release-x64.exe`, a
+runtime payload ZIP and `SHA256SUMS`. The packaged Chromium file version must
+match `source-lock.json`.
 
 The ad blocker library is built from `adblock/` with Cargo. The offline voice search runtime is built by
 `speech/build-speech.ps1`; the speech model is not stored in git and is fetched

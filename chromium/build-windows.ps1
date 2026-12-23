@@ -2,7 +2,8 @@
 param(
   [Parameter(Mandatory=$true)][string]$WorkRoot,
   [ValidateRange(1,64)][int]$Jobs = 8,
-  [switch]$PrepareOnly
+  [switch]$PrepareOnly,
+  [switch]$Dev
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
@@ -14,18 +15,18 @@ function Invoke-Checked {
 }
 if (!(Test-Path "$repo/.git")) { throw 'Use a git checkout of Aruni' }
 $branch = (& git -C $repo branch --show-current).Trim()
-if ($branch -cnotin @('chromium-native', 'chromium-preview')) {
-  throw 'Build only the chromium-native or chromium-preview branch'
+if ($branch -cnotin @('main', 'chromium-native', 'chromium-preview')) {
+  throw 'Build only the main, chromium-native or chromium-preview branch'
 }
-$environmentReport = Join-Path $repo 'chromium-environment.json'
+New-Item -ItemType Directory -Force $WorkRoot | Out-Null
+$WorkRoot = (Resolve-Path $WorkRoot).Path
+$environmentReport = Join-Path $WorkRoot 'chromium-environment.json'
 Invoke-Checked python @("$PSScriptRoot/check_builder.py", '--work-root', $WorkRoot,
   '--output', $environmentReport)
 if (!$env:vs2026_install) {
   $builder = Get-Content -LiteralPath $environmentReport -Raw | ConvertFrom-Json
   $env:vs2026_install = $builder.visual_studio[0]
 }
-New-Item -ItemType Directory -Force $WorkRoot | Out-Null
-$WorkRoot = (Resolve-Path $WorkRoot).Path
 $depot = Join-Path $WorkRoot 'depot_tools'
 $checkout = Join-Path $WorkRoot 'chromium'
 $src = Join-Path $checkout 'src'
@@ -72,11 +73,20 @@ Invoke-Checked python @("$PSScriptRoot/prepare_source.py", '--chromium-src', $sr
 if ($PrepareOnly) { Write-Host 'Source prepared only; browser not built.'; return }
 Push-Location $src
 try {
-  $out = Join-Path $src 'out/Aruni'
+  if ($Dev) {
+    $outName = 'Aruni'
+    $argsFile = 'args.gn'
+    $targets = @('chrome')
+  } else {
+    $outName = 'AruniRel'
+    $argsFile = 'args-rel.gn'
+    $targets = @('chrome', 'mini_installer_archive')
+  }
+  $out = Join-Path $src "out/$outName"
   New-Item -ItemType Directory -Force $out | Out-Null
-  Copy-Item "$PSScriptRoot/args.gn" "$out/args.gn" -Force
-  Invoke-Checked gn.bat @('gen', 'out/Aruni')
-  Invoke-Checked autoninja.bat @('-C', 'out/Aruni', 'chrome', '-j', "$Jobs")
+  Copy-Item "$PSScriptRoot/$argsFile" "$out/args.gn" -Force
+  Invoke-Checked gn.bat @('gen', "out/$outName")
+  Invoke-Checked autoninja.bat (@('-C', "out/$outName") + $targets + @('-j', "$Jobs"))
   $version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'VERSION') -Raw).Trim()
   $result = [ordered]@{
     product = 'Aruni'
@@ -84,11 +94,17 @@ try {
     channel = 'Preview'
     chromium = $lock.chromium
     aruni_commit = (& git -C $repo rev-parse HEAD).Trim()
+    output = $out
+    configuration = $(if ($Dev) { 'dev' } else { 'release' })
     native_compilation = 'passed'
     runtime_acceptance = 'NOT RUN'
     mandatory_features_complete = $false
     release_ready = $false
   }
-  $result | ConvertTo-Json -Depth 10 | Set-Content "$repo/chromium-build-result.json" -Encoding utf8
-  Write-Host "Compiled: $out/chrome.exe. No accepted portable ZIP has been produced."
+  $result | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $WorkRoot 'chromium-build-result.json') -Encoding utf8
+  if ($Dev) {
+    Write-Host "Compiled: $out/chrome.exe. No accepted portable ZIP has been produced."
+  } else {
+    Write-Host "Compiled: $out/chrome.exe and mini_installer_archive under $out."
+  }
 } finally { Pop-Location }

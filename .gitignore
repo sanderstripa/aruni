@@ -21,6 +21,10 @@ ui/speech/ggml-tiny.bin
 /.connect-installer-source/
 /.tmp/
 
+# Builder inspection reports belong in the work root, not the clone.
+/chromium-environment.json
+/chromium-build-result.json
+
 # Native Chromium build outputs, speech runtime binaries and Python caches (Phase A, Oki).
 *.pyc
 ui/speech/*.dll

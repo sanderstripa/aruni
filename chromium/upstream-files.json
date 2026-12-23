@@ -209,5 +209,7 @@
   "testing/variations/fieldtrial_testing_config.json": "f0e4783cd2f3dfcde8775ee86dfbbbe21412ec60bc193dc14f5402e5c5729166",
   "chrome/browser/ui/startup/infobar_utils.cc": "bc4f762352f3de80d2e58714d03546e40dc7a2c7040834eab4c2e69e34bc33e6",
   "chrome/browser/profiles/profile_impl.cc": "9532cfc5008f09aa37463315041a3ce7d17711fc048dd2bdc781f18ae4f7f83b",
-  "chrome/browser/file_select_helper.cc": "588b06f01367e51e7a29e792f4648c712460ef640307e0e46b050989ae3b230c"
+  "chrome/browser/file_select_helper.cc": "588b06f01367e51e7a29e792f4648c712460ef640307e0e46b050989ae3b230c",
+  "chrome/browser/BUILD.gn": "eba6ecf3b28dee1beb96ab52f704fc12a25ed336bb30e2aeb00192e7bbf1dcf7",
+  "chrome/browser/ui/views/permissions/BUILD.gn": "48e0ebf35e238b1e04a4ac9cf08c27d4196e13b3c8760514bd679221caf8ebea"
 }

@@ -42,6 +42,7 @@ go test -C chromium/mcp/bridge ./...
 node --test chromium/tests/native-bridge.test.cjs
 python chromium/tests/check_upstream.py
 python chromium/prepare_source.py --chromium-src <chromium\src> --check
+python chromium/check_builder.py --work-root C:\aruni-build --report-only
 ```
 
 The CI workflow (`.github/workflows/chromium-preview.yml`) runs the source

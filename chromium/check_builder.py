@@ -10,6 +10,59 @@ import subprocess
 import sys
 
 LOCK = json.loads((Path(__file__).parent / "source-lock.json").read_text())
+KITS_ROOT_KEY = r"SOFTWARE\WOW6432Node\Microsoft\Windows Kits\Installed Roots"
+
+
+def _normalize_kits_root(value):
+    if not value:
+        return None
+    path = Path(str(value).strip().strip('"'))
+    if path.name.lower() != "10" and (path / "10").is_dir():
+        path = path / "10"
+    return path
+
+
+def windows_kits_roots():
+    """Return candidate Windows SDK roots in detection order."""
+    roots = []
+
+    def add(value):
+        path = _normalize_kits_root(value)
+        if path is None:
+            return
+        key = str(path).rstrip("\\/").lower()
+        if key not in {str(item).rstrip("\\/").lower() for item in roots}:
+            roots.append(path)
+
+    add(os.environ.get("WINDOWSSDKDIR"))
+    if platform.system() == "Windows":
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, KITS_ROOT_KEY) as key:
+                value, _ = winreg.QueryValueEx(key, "KitsRoot10")
+            add(value)
+        except OSError:
+            pass
+    programs = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"))
+    add(programs / "Windows Kits" / "10")
+    return roots
+
+
+def find_windows_sdk(limits):
+    """Locate SDK headers and Debugging Tools under the detected kits root."""
+    header_rel = Path("Include") / limits["sdk_version"] / "um" / "Windows.h"
+    debugger_rel = Path("Debuggers") / "x64" / "dbghelp.dll"
+    roots = windows_kits_roots()
+    chosen = roots[0] if roots else Path(r"C:\Program Files (x86)\Windows Kits\10")
+    sdk = chosen / header_rel
+    debugger = chosen / debugger_rel
+    for root in roots:
+        candidate_sdk = root / header_rel
+        candidate_debugger = root / debugger_rel
+        if candidate_sdk.is_file():
+            chosen, sdk, debugger = root, candidate_sdk, candidate_debugger
+            break
+    return chosen, sdk, debugger
 
 
 def inspect(work_root):
@@ -73,12 +126,11 @@ def inspect(work_root):
             report["visual_studio"] = [i["installationPath"] for i in installs]
             if not installs:
                 blockers.append("Visual Studio 2026 C++ x64 tools and MFC/ATL components are required")
-        sdk_root = programs / "Windows Kits/10"
-        sdk = sdk_root / "Include" / limits["sdk_version"] / "um/Windows.h"
+        sdk_root, sdk, debugger_runtime = find_windows_sdk(limits)
+        report["sdk_root"] = str(sdk_root)
         report["sdk_header"] = str(sdk)
         if not sdk.is_file():
             blockers.append("Windows SDK 10.0.28000.2270 (headers 10.0.28000.0) is missing")
-        debugger_runtime = sdk_root / "Debuggers/x64/dbghelp.dll"
         report["sdk_debugger_runtime"] = str(debugger_runtime)
         if not debugger_runtime.is_file():
             blockers.append("Install x64 Debugging Tools for Windows from the Windows SDK")
@@ -93,9 +145,11 @@ def main():
     args = parser.parse_args()
     result = inspect(args.work_root)
     encoded = json.dumps(result, indent=2) + "\n"
-    if args.output:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(encoded, encoding="utf-8")
+    output = args.output
+    if output is None:
+        output = Path(args.work_root) / "chromium-environment.json"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(encoded, encoding="utf-8")
     print(encoded)
     return 1 if result["blockers"] and not args.report_only else 0
 

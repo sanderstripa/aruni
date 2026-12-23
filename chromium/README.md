@@ -1,6 +1,6 @@
 # Aruni on native Chromium
 
-Aruni runs on **native Chromium 160.0.8195.20** (not an embedded framework).
+Aruni runs on **native Chromium 160.0.8195.45** (not an embedded framework).
 This directory is the source overlay that turns a pinned Chromium checkout into
 Aruni: the Aruni interface is registered as a trusted WebUI surface in
 Chromium's own (Webium) browser window, and native handlers connect it to the

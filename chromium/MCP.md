@@ -108,7 +108,7 @@ Rows older than 30 days are pruned automatically.
 
 ## What only the owner's Windows builder can verify
 
-* Native Chromium compilation of `aruni_mcp_*.cc` against 160.0.8195.20.
+* Native Chromium compilation of `aruni_mcp_*.cc` against 160.0.8195.45.
 * The real `net::HttpServer` bind, AI-profile creation, allowlist throttle,
   live click/type/download/upload, confirmation prompts, timeout, and **Стоп**.
 * That downloads and uploads stay inside the `Aruni AI` folder.

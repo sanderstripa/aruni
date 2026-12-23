@@ -64,6 +64,20 @@
 namespace {
 
 constexpr char kSettingsPref[] = "aruni.settings";
+constexpr auto kAruniWeatherCityTraffic = net::DefineNetworkTrafficAnnotation(
+    "aruni_home_weather_city", R"(
+      semantics {
+        sender: "Aruni Home weather"
+        description: "Resolves the current coordinates to a city name for weather and Settings."
+        trigger: "Automatic Home weather uses the permitted Windows location."
+        data: "Rounded latitude and longitude, plus the interface language."
+        destination: WEBSITE
+      }
+      policy {
+        cookies_allowed: NO
+        setting: "Revoke location permission or switch weather to a configured city."
+        policy_exception_justification: "Only rounded coordinates already used for weather are sent."
+      })");
 constexpr auto kAruniWeatherTraffic = net::DefineNetworkTrafficAnnotation(
     "aruni_home_weather", R"(
       semantics {
@@ -380,8 +394,9 @@ class AruniHomeHandler : public content::WebUIMessageHandler,
             self->FinishWeather({}, std::nullopt);
             return;
           }
-          self->FetchForecastAt(*profile, units, std::move(label),
-              std::round(point.Latitude * 100) / 100, std::round(point.Longitude * 100) / 100);
+          const double latitude = std::round(point.Latitude * 100) / 100;
+          const double longitude = std::round(point.Longitude * 100) / 100;
+          self->ResolveWeatherCity(*profile, units, std::move(label), latitude, longitude);
         }, weak_factory_.GetWeakPtr(), profile.GetWeakPtr(), generation,
            std::move(units), std::move(label)));
     if (FAILED(registered)) {
@@ -402,6 +417,46 @@ class AruniHomeHandler : public content::WebUIMessageHandler,
       return;
     }
     FetchForecastAt(*profile, units, *city, *latitude, *longitude);
+  }
+
+  void PersistDetectedCity(Profile& profile, const std::string& city) {
+    if (city.empty() || city.size() > 160) return;
+    ScopedDictPrefUpdate settings(profile.GetPrefs(), kSettingsPref);
+    settings->Set("homeWeatherDetectedCity", city);
+  }
+
+  void ResolveWeatherCity(Profile& profile, std::string units, std::string fallback,
+                          double latitude, double longitude) {
+    const auto& settings = profile.GetPrefs()->GetDict(kSettingsPref).empty()
+        ? profile.GetPrefs()->GetDict("soulu.settings")
+        : profile.GetPrefs()->GetDict(kSettingsPref);
+    const auto* language_setting = settings.FindString("language");
+    const std::string language = language_setting && *language_setting == "en" ? "en" : "ru";
+    auto request = std::make_unique<network::ResourceRequest>();
+    request->url = GURL(base::StrCat({
+        "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=",
+        base::NumberToString(latitude), "&longitude=", base::NumberToString(longitude),
+        "&localityLanguage=", language}));
+    request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+    request->redirect_mode = network::mojom::RedirectMode::kError;
+    loader_ = network::SimpleURLLoader::Create(std::move(request), kAruniWeatherCityTraffic);
+    loader_->SetTimeoutDuration(base::Seconds(6));
+    auto factory = profile.GetDefaultStoragePartition()->GetURLLoaderFactoryForBrowserProcess();
+    loader_->DownloadToString(factory.get(), base::BindOnce(
+        [](base::WeakPtr<AruniHomeHandler> self, base::WeakPtr<Profile> profile,
+           std::string units, std::string fallback, double latitude, double longitude,
+           std::optional<std::string> body) {
+          if (!self || !profile) return;
+          std::string city = fallback;
+          const auto parsed = body ? base::JSONReader::ReadDict(*body, base::JSON_PARSE_RFC) : std::nullopt;
+          if (parsed) {
+            if (const auto* name = parsed->FindString("city"); name && !name->empty()) city = *name;
+            else if (const auto* locality = parsed->FindString("locality"); locality && !locality->empty()) city = *locality;
+          }
+          if (city != fallback) self->PersistDetectedCity(*profile, city);
+          self->FetchForecastAt(*profile, units, std::move(city), latitude, longitude);
+        }, weak_factory_.GetWeakPtr(), profile.GetWeakPtr(), std::move(units),
+           std::move(fallback), latitude, longitude), 64 * 1024);
   }
 
   void FetchForecastAt(Profile& profile, std::string_view units, std::string city,
@@ -430,6 +485,9 @@ class AruniHomeHandler : public content::WebUIMessageHandler,
         current->FindInt("weather_code") && days && days->size() >= 4 && days->size() <= 7) {
       forecast->Set("city", city);
       forecast->Set("status", "ready");
+      if (city != "Current location" && city != "Текущее местоположение") {
+        if (auto* profile = Profile::FromWebUI(web_ui())) PersistDetectedCity(*profile, city);
+      }
       forecast->Set("fetchedAt", base::Time::Now().InSecondsFSinceUnixEpoch());
       weather_cache_ = std::move(*forecast);
       weather_time_ = now;

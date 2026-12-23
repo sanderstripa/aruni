@@ -29,7 +29,7 @@ HFONT MenuFont(UINT dpi) {
   static base::NoDestructor<std::map<UINT, HFONT>> fonts;
   auto& font = (*fonts)[dpi];
   if (!font) {
-    font = CreateFontW(-MulDiv(12, dpi, 96), 0, 0, 0, 500, FALSE, FALSE, FALSE,
+    font = CreateFontW(-MulDiv(13, dpi, 96), 0, 0, 0, 500, FALSE, FALSE, FALSE,
                        DEFAULT_CHARSET, OUT_TT_ONLY_PRECIS, CLIP_DEFAULT_PRECIS,
                        CLEARTYPE_QUALITY, DEFAULT_PITCH,
                        L"Segoe UI");
@@ -157,7 +157,7 @@ LRESULT CALLBACK Procedure(HWND window,UINT message,WPARAM w,LPARAM l){
   if(message==WM_PAINT){
     PAINTSTRUCT paint={};auto target=BeginPaint(window,&paint);
     auto dc=CreateCompatibleDC(target);auto bitmap=CreateCompatibleBitmap(target,p->width,p->height);auto oldBitmap=SelectObject(dc,bitmap);
-    RECT all={0,0,p->width,p->height};Rounded(dc,all,s.Surface(),s.Px(14));
+    RECT all={0,0,p->width,p->height};Rounded(dc,all,s.Surface(),s.Px(16));
     SetBkMode(dc,TRANSPARENT);auto oldFont=SelectObject(dc,MenuFont(s.dpi));
     int saved=SaveDC(dc);IntersectClipRect(dc,s.Px(6),s.Px(6),p->width-s.Px(6),p->height-s.Px(6));
     for(size_t i=0;i<p->model->size();++i){
@@ -167,8 +167,8 @@ LRESULT CALLBACK Procedure(HWND window,UINT message,WPARAM w,LPARAM l){
         Rounded(dc,row,static_cast<int>(i)==p->pressed?s.Pressed():s.Hover(),s.Px(8));
         if(p->keyboard){auto pen=CreatePen(PS_SOLID,s.Px(1),s.Muted());auto old=SelectObject(dc,pen);auto brush=SelectObject(dc,GetStockObject(NULL_BRUSH));RoundRect(dc,row.left,row.top,row.right,row.bottom,s.Px(8),s.Px(8));SelectObject(dc,brush);SelectObject(dc,old);DeleteObject(pen);}
       }
-      SetTextColor(dc,item.enabled?s.Text():s.Muted());RECT label=row;label.left+=s.Px(26);label.right-=s.Px(20);
-      if(!item.accelerator.empty()){RECT shortcut=label;shortcut.left=shortcut.right-s.Px(124);SetTextColor(dc,s.Muted());DrawTextW(dc,item.accelerator.c_str(),-1,&shortcut,DT_RIGHT|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX);label.right=shortcut.left-s.Px(12);SetTextColor(dc,item.enabled?s.Text():s.Muted());}
+      SetTextColor(dc,item.enabled?s.Text():s.Muted());RECT label=row;label.left+=s.Px(28);label.right-=s.Px(22);
+      if(!item.accelerator.empty()){RECT shortcut=label;shortcut.left=shortcut.right-s.Px(132);SetTextColor(dc,s.Muted());DrawTextW(dc,item.accelerator.c_str(),-1,&shortcut,DT_RIGHT|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX);label.right=shortcut.left-s.Px(16);SetTextColor(dc,item.enabled?s.Text():s.Muted());}
       DrawTextW(dc,item.label.c_str(),-1,&label,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);
       if(item.checked){RECT mark=row;mark.left+=s.Px(5);mark.right=mark.left+s.Px(16);DrawTextW(dc,item.type==MenuItemType::Radio?L"•":L"✓",-1,&mark,DT_CENTER|DT_VCENTER|DT_SINGLELINE);}
       if(!item.children.empty()){RECT arrow=row;arrow.left=arrow.right-s.Px(20);DrawTextW(dc,L"›",-1,&arrow,DT_CENTER|DT_VCENTER|DT_SINGLELINE);}
@@ -200,18 +200,18 @@ LRESULT CALLBACK Procedure(HWND window,UINT message,WPARAM w,LPARAM l){
 }
 Panel* Open(Session& s,MenuModel& model,POINT at,Panel* parent){
   auto panel=std::make_unique<Panel>();panel->session=&s;panel->model=&model;panel->parent=parent;
-  int width=s.Px(240),y=s.Px(6);auto dc=GetDC(s.owner);auto font=SelectObject(dc,MenuFont(s.dpi));
-  for(auto& item:model){SIZE size={};GetTextExtentPoint32W(dc,item.label.c_str(),static_cast<int>(item.label.size()),&size);width=std::max(width,static_cast<int>(size.cx)+s.Px(item.accelerator.empty()?58:194));}
+  int width=s.Px(260),y=s.Px(8);auto dc=GetDC(s.owner);auto font=SelectObject(dc,MenuFont(s.dpi));
+  for(auto& item:model){SIZE size={};GetTextExtentPoint32W(dc,item.label.c_str(),static_cast<int>(item.label.size()),&size);width=std::max(width,static_cast<int>(size.cx)+s.Px(item.accelerator.empty()?68:214));}
   SelectObject(dc,font);ReleaseDC(s.owner,dc);panel->width=std::min(width,s.Px(560));
-  for(auto& item:model){int height=s.Px(item.type==MenuItemType::Separator?8:30);panel->rows.push_back({s.Px(6),y,panel->width-s.Px(6),y+height});y+=height;}
+  for(auto& item:model){int height=s.Px(item.type==MenuItemType::Separator?10:34);panel->rows.push_back({s.Px(8),y,panel->width-s.Px(8),y+height});y+=height;}
   MONITORINFO monitor={sizeof(monitor)};GetMonitorInfoW(MonitorFromPoint(at,MONITOR_DEFAULTTONEAREST),&monitor);auto work=monitor.rcWork;
-  panel->width=std::min(panel->width,static_cast<int>(work.right-work.left));panel->height=std::min(y+s.Px(6),static_cast<int>(work.bottom-work.top)-s.Px(8));
+  panel->width=std::min(panel->width,static_cast<int>(work.right-work.left));panel->height=std::min(y+s.Px(8),static_cast<int>(work.bottom-work.top)-s.Px(8));
   if(parent&&at.x+panel->width>work.right){RECT rect={};GetWindowRect(parent->window,&rect);at.x=rect.left-panel->width+s.Px(3);}
   at.x=std::clamp(static_cast<int>(at.x),static_cast<int>(work.left),static_cast<int>(work.right)-panel->width);
   at.y=std::clamp(static_cast<int>(at.y),static_cast<int>(work.top),static_cast<int>(work.bottom)-panel->height);
   HWND window=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST,L"AruniMenuHost",L"Aruni",WS_POPUP,at.x,at.y,panel->width,panel->height,s.owner,nullptr,GetModuleHandleW(nullptr),panel.get());
   if(!window)return nullptr;
-  SetWindowRgn(window,CreateRoundRectRgn(0,0,panel->width+1,panel->height+1,s.Px(14),s.Px(14)),FALSE);
+  SetWindowRgn(window,CreateRoundRectRgn(0,0,panel->width+1,panel->height+1,s.Px(16),s.Px(16)),FALSE);
   const DWORD corner=2;DwmSetWindowAttribute(window,33,&corner,sizeof(corner));
   auto* result=panel.get();s.panels.push_back(std::move(panel));ShowWindow(window,SW_SHOWNOACTIVATE);SetFocus(window);NotifyWinEvent(EVENT_SYSTEM_MENUPOPUPSTART,window,OBJID_CLIENT,CHILDID_SELF);return result;
 }

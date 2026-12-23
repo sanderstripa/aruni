@@ -18,9 +18,10 @@ body[data-layout=compact] { --toolbar-target:var(--geometry-main-target); --capt
   padding:0; border:0; border-radius:var(--toolbar-radius); background:transparent;
   transform:none; transition:background var(--motion-micro) ease,color var(--motion-micro) ease;
 }
+.browser-toolbar :is(.toolbar-button,.compact-control,.tab-action,.address-menu-button,.navigation-toolbar-button){cursor:pointer}
 .browser-toolbar :is(.toolbar-button,.compact-control,.tab-action,.address-menu-button,.navigation-toolbar-button):hover {background:var(--caption-hover)}
 .browser-toolbar :is(.toolbar-button,.compact-control,.tab-action,.address-menu-button,.navigation-toolbar-button):active {background:var(--caption-pressed);transform:none}
-.browser-toolbar :is(.toolbar-button,.compact-control,.tab-action,.address-menu-button,.navigation-toolbar-button):disabled {opacity:var(--toolbar-disabled);pointer-events:auto}
+.browser-toolbar :is(.toolbar-button,.compact-control,.tab-action,.address-menu-button,.navigation-toolbar-button):disabled {opacity:var(--toolbar-disabled);pointer-events:none;cursor:not-allowed}
 .browser-toolbar :is(.toolbar-button,.compact-control,.tab-action,.address-menu-button,.navigation-toolbar-button):focus-visible {outline:2px solid var(--blue);outline-offset:-2px}
 .browser-toolbar :is(.toolbar-button,.compact-control,.tab-action,.address-menu-button,.navigation-toolbar-button).active {color:var(--blue);background:var(--blue-soft)}
 .browser-toolbar .vpn-button.connected {color:#27b86b;background:#2dcc7017}
@@ -99,21 +100,24 @@ body[data-native-caption-hover=true] .browser-toolbar :is(#compactWindowMaximize
 /* Classic review: a separate row of pinned circles and rounded tabs. */
 .classic-toolbar .classic-main-row{grid-template-columns:minmax(210px,1fr) minmax(0,640px) minmax(210px,1fr)}
 .classic-toolbar .classic-address-pill{width:min(640px,100%)}
-.classic-toolbar .tabs-zone{gap:4px;padding:2px 8px 6px}
+.classic-toolbar .tabs-zone{gap:4px;padding:3px 8px 6px;background:light-dark(#d3d5dc,#121318);border-top:1px solid light-dark(#c9cbd2,#2c2e36)}
 .classic-toolbar .classic-pinned-tabs{display:flex;align-items:center;gap:4px;flex:0 1 auto;max-width:40%;height:30px;min-width:0;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
 .classic-toolbar .classic-pinned-tabs[hidden]{display:none}
 .classic-toolbar .tabs-zone.no-ordinary .classic-pinned-tabs{max-width:calc(100% - 28px)}
 .classic-toolbar .classic-pinned-tabs::-webkit-scrollbar{display:none}
 .classic-toolbar .tab-strip{flex:1 1 0;min-width:0;height:30px;gap:4px;overflow-x:auto}
 .classic-toolbar .classic-tabs-drag{flex:0 0 12px;min-width:12px}
-.classic-toolbar .classic-tab{flex:1 0 112px;min-width:112px;max-width:240px;height:30px;gap:6px;padding:0 5px 0 9px;border:1px solid transparent;border-radius:15px;background:light-dark(#e9e9ed,#2b2c33);color:var(--muted)}
-.classic-toolbar .classic-tab:hover{background:light-dark(#dedee5,#383a43);color:var(--text)}
-.classic-toolbar .classic-tab.active{background:light-dark(#fff,#494b55);border-color:light-dark(#d0d1d8,#60636f);color:var(--text);box-shadow:0 1px 3px #00000012}
+.classic-toolbar .classic-tab{flex:1 0 112px;min-width:112px;max-width:240px;height:30px;gap:6px;padding:0 5px 0 9px;border:1px solid light-dark(#c5c7cf,#4a4d58);border-radius:15px;background:light-dark(#ececf1,#2f313a);color:var(--muted);transition:flex-basis .18s ease,width .18s ease,min-width .18s ease,max-width .18s ease,padding .18s ease,border-radius .18s ease,background .14s ease,color .14s ease,box-shadow .14s ease}
+.classic-toolbar .classic-tab:hover{background:light-dark(#e2e3ea,#3c3f4a);border-color:light-dark(#b8bac3,#5c6070);color:var(--text)}
+.classic-toolbar .classic-tab.active{background:light-dark(#fff,#555864);border-color:light-dark(#c5c7d0,#7a7e8c);color:var(--text);box-shadow:0 2px 8px #00000024,inset 0 -2px 0 var(--blue)}
 .classic-toolbar .classic-tab .tab-action{visibility:hidden;opacity:0}
 .classic-toolbar .classic-tab.active .tab-action,.classic-toolbar .classic-tab:hover .tab-action,.classic-toolbar .classic-tab:focus-within .tab-action{visibility:visible;opacity:.8}
 .classic-toolbar .classic-tab .classic-fallback{display:none;width:16px;height:16px}
 .classic-toolbar .classic-tab.pinned,.classic-toolbar .icons-only .classic-tab:not(.active){flex:0 0 30px;width:30px;min-width:30px;max-width:30px;padding:0;justify-content:center;border-radius:50%}
-.classic-toolbar .classic-tab.pinned strong,.classic-toolbar .classic-tab.pinned .tab-action,.classic-toolbar .icons-only .classic-tab:not(.active) strong,.classic-toolbar .icons-only .classic-tab:not(.active) .tab-action{display:none}
+.classic-toolbar .classic-tab.pinned strong,.classic-toolbar .icons-only .classic-tab:not(.active) strong{display:none}
+.classic-toolbar .classic-tab.pinned .tab-action,.classic-toolbar .icons-only .classic-tab:not(.active) .tab-action{display:none}
+.classic-toolbar .icons-only .classic-tab:not(.active):hover .tab-action,.classic-toolbar .icons-only .classic-tab:not(.active):focus-within .tab-action,.classic-toolbar .classic-tab.pinned:not(.active):hover .tab-action,.classic-toolbar .classic-tab.pinned:not(.active):focus-within .tab-action{display:grid;visibility:visible;opacity:.9;position:absolute;inset:auto 1px 1px auto;width:16px;height:16px;min-width:16px;border-radius:50%;background:light-dark(#fff,#3a3c45)}
+.classic-toolbar .icons-only .classic-tab:not(.active),.classic-toolbar .classic-tab.pinned:not(.active){position:relative}
 /* In the compressed state even an active pinned tab retains its title and close button. */
 .classic-toolbar .tabs-zone.is-compressed .classic-pinned-tabs:has(.pinned.active){max-width:calc(100% - 60px)}
 .classic-toolbar .tabs-zone.is-compressed .classic-tab.pinned.active{flex:0 0 160px;width:160px;min-width:160px;max-width:160px;padding:0 5px 0 9px;justify-content:flex-start;border-radius:15px}
@@ -165,8 +169,13 @@ body[data-native-caption-hover=true] .browser-toolbar :is(#compactWindowMaximize
   transition: translate 140ms cubic-bezier(.2, .7, .3, 1);
 }
 
+.browser-toolbar .reader-favicon{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;color:var(--text)}
+.compact-tab .reader-favicon,.classic-tab .reader-favicon,.compact-active-tab .reader-favicon{width:16px;height:16px}
+.sidebar-tab .reader-favicon{width:18px;height:18px}
+
 @media (prefers-reduced-motion: reduce) {
-  .browser-toolbar .tab-reorder-peer {
+  .browser-toolbar .tab-reorder-peer,
+  .classic-toolbar .classic-tab {
     transition: none;
   }
 }

@@ -16,7 +16,7 @@
   --type-settingsInput:400 13.0px/18.2px var(--font-ui);
   --type-settingsTitle:600 21.0px/27.3px var(--font-ui);
   --type-settingsButton:500 13.0px/18.2px var(--font-ui);
-  --type-settingsCaption:400 11.5px/17.25px var(--font-ui);
+  --type-settingsCaption:400 12.0px/18.0px var(--font-ui);
   --type-settingsSectionTitle:600 19.0px/25.65px var(--font-ui);
   --type-settingsNav:400 12.0px/18.0px var(--font-ui);
   --type-settingsNavActive:500 12.0px/18.0px var(--font-ui);
@@ -24,7 +24,7 @@
   --type-settingsNote:400 12.0px/18.6px var(--font-ui);
   --type-settingsDialogTitle:600 18.0px/25.2px var(--font-ui);
   --type-settingsValue:500 13.0px/19.5px var(--font-ui);
-  --type-settingsSmall:400 11.0px/16.5px var(--font-ui);
+  --type-settingsSmall:400 12.0px/18.0px var(--font-ui);
   --type-settingsNarrowTitle:400 18.0px/27.0px var(--font-ui);
   --glyph-tiny:8px;--glyph-medium:20px;--glyph-large:32px;
 }

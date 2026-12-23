@@ -66,6 +66,11 @@ async function begin(current) {
       current.vpnError = error.message;
     }
   }
+  let weatherDetectedCity = '';
+  try {
+    const detected = await nativeRequest('settings.weatherDetected');
+    weatherDetectedCity = detected?.city || '';
+  } catch {}
   current.snapshot = {
     profile: state.activeProfileId,
     settings: state.settings,
@@ -73,6 +78,7 @@ async function begin(current) {
     readerFonts: reader.fonts,
     rules: {defaults, sites, blocking},
     vpn,
+    weatherDetectedCity,
     requestedSection: current.section,
     requestedAction: current.action,
   };

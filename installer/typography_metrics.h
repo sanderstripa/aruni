@@ -19,7 +19,7 @@ inline constexpr Metrics settingsBody{13.0f,19.5f,400};
 inline constexpr Metrics settingsInput{13.0f,18.2f,400};
 inline constexpr Metrics settingsTitle{21.0f,27.3f,600};
 inline constexpr Metrics settingsButton{13.0f,18.2f,500};
-inline constexpr Metrics settingsCaption{11.5f,17.25f,400};
+inline constexpr Metrics settingsCaption{12.0f,18.0f,400};
 inline constexpr Metrics settingsSectionTitle{19.0f,25.65f,600};
 inline constexpr Metrics settingsNav{12.0f,18.0f,400};
 inline constexpr Metrics settingsNavActive{12.0f,18.0f,500};
@@ -27,6 +27,6 @@ inline constexpr Metrics settingsRow{13.0f,18.85f,400};
 inline constexpr Metrics settingsNote{12.0f,18.6f,400};
 inline constexpr Metrics settingsDialogTitle{18.0f,25.2f,600};
 inline constexpr Metrics settingsValue{13.0f,19.5f,500};
-inline constexpr Metrics settingsSmall{11.0f,16.5f,400};
+inline constexpr Metrics settingsSmall{12.0f,18.0f,400};
 inline constexpr Metrics settingsNarrowTitle{18.0f,27.0f,400};
 }

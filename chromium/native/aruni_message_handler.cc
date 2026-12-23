@@ -1742,13 +1742,15 @@ base::DictValue AruniMessageHandler::Snapshot() const {
     tab.Set("muted", contents->IsAudioMuted());
     tab.Set("pinned", model->IsTabPinned(i));
     tab.Set("incognito", browser_->GetProfile()->IsOffTheRecord());
+    const auto reader = reader_sessions_.find(numeric_id);
+    const bool reading = reader != reader_sessions_.end() &&
+                         reader->second.active &&
+                         reader->second.generation == NavigationGeneration(contents);
+    tab.Set("readerActive", reading);
     if (i == model->active_index()) {
       state.Set("activeTabId", numeric_id);
       state.Set("page", tab.Clone());
-      const auto reader = reader_sessions_.find(numeric_id);
-      state.Set("readerActive", reader != reader_sessions_.end() &&
-                                    reader->second.active &&
-                                    reader->second.generation == NavigationGeneration(contents));
+      state.Set("readerActive", reading);
       if (auto prompt = aruni::DescribePermissionPrompt(contents)) {
         state.Set("permissionPrompt", std::move(*prompt));
       }
@@ -2974,6 +2976,14 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
         Remover::ORIGIN_TYPE_UNPROTECTED_WEB, std::move(filter), this);
     return;
   }
+  if (action == "settings.weatherDetected") {
+    const auto settings = Settings();
+    const auto* city = settings.FindString("homeWeatherDetectedCity");
+    base::DictValue result;
+    result.Set("city", city ? *city : "");
+    ok(base::Value(std::move(result)));
+    return;
+  }
   if (action == "settings.weatherCities") {
     // City autocomplete for the weather setting: the same Open-Meteo geocoding
     // service the home weather widget uses, queried from the browser process.
@@ -3823,7 +3833,8 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
         continue;
       }
       // Legacy Home favorites/logo keys from older settings pages are ignored.
-      if (key == "homeFavoriteIds" || key == "homeShowLogo" || key == "homeShowShortcuts") {
+      if (key == "homeFavoriteIds" || key == "homeShowLogo" || key == "homeShowShortcuts" ||
+          key == "homeWeatherDetectedCity") {
         continue;
       }
       if (key == "askDownloadLocation" && value.is_bool()) {
@@ -4351,6 +4362,31 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
                            /*case_sensitive=*/false, /*find_match=*/true);
     }
     ok();
+    return;
+  }
+  if (action == "browser.print") {
+    if (!chrome::IsCommandEnabled(browser_, IDC_PRINT)) {
+      fail("Print is unavailable");
+      return;
+    }
+    ok();
+    chrome::ExecuteCommand(browser_, IDC_PRINT);
+    return;
+  }
+  if (action == "browser.zoom") {
+    const auto* change = payload.GetIfString();
+    const int command = !change ? 0 : *change == "in" ? IDC_ZOOM_PLUS :
+        *change == "out" ? IDC_ZOOM_MINUS : *change == "reset" ? IDC_ZOOM_NORMAL : 0;
+    if (!command || !chrome::ExecuteCommand(browser_, command)) {
+      fail("This zoom action is unavailable");
+      return;
+    }
+    ok();
+    return;
+  }
+  if (action == "browser.exit") {
+    ok();
+    chrome::AttemptExit();
     return;
   }
   if (action == "browser.reload" && active) {

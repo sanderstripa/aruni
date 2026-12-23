@@ -7,7 +7,10 @@ Object.assign(I.ru,{pageMenu:"Действия страницы",toolbar:"Вер
 Object.assign(I.en,{pageMenu:"Page actions",toolbar:"Toolbar",addressPosition:"Address bar position",addressPositionHint:"Centered or left aligned",extensionsPosition:"Pinned extensions",extensionsPositionHint:"Relative to the address bar",vpnOnToolbar:"VPN in toolbar",vpnOnToolbarHint:"Show the pinned VPN button",downloadsVisibility:"Downloads icon",downloadsVisibilityHint:"Auto-hide or always visible",center:"Centered",left:"Left",leftOfAddress:"Left",rightOfAddress:"Right",dynamic:"Dynamic",always:"Always",vpnOn:"VPN on",vpnOff:"VPN off",vpnBusy:"VPN is switching"});
 const tr=(k)=>I[state.settings?.language||"ru"]?.[k]||k;
 function esc(v){const e=document.createElement("span");e.textContent=v??"";return e.innerHTML.replaceAll('"',"&quot;").replaceAll("'","&#39;");}
+const SITE_INFO_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const READER_SVG='<svg class="favicon reader-favicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h10.5A2.5 2.5 0 0 1 18 7v13H7.5A2.5 2.5 0 0 1 5 17.5V4.5Z"/><path d="M8 8h7M8 11.5h7M8 15h4.5"/></svg>';
 function fav(x,c="favicon"){return x?.favicon?`<img class="${c}" src="${esc(x.favicon)}" alt="">`:"";}
+function tabIcon(x,c="favicon"){if(x?.readerActive)return READER_SVG.replace('class="favicon reader-favicon"',`class="${c} reader-favicon"`);return fav(x,c);}
 function fallbacks(root){root.querySelectorAll("img.favicon,img.sidebar-favicon,img.list-favicon").forEach((i)=>i.addEventListener("error",()=>i.remove(),{once:true}));}
 function translate(){/* Aruni: write only changed strings; unconditional textContent writes re-laid out the whole shell on every state push. */if(document.documentElement.lang!==state.settings.language)document.documentElement.lang=state.settings.language;document.querySelectorAll("[data-i18n]").forEach((e)=>{const v=tr(e.dataset.i18n);if(e.textContent!==v)e.textContent=v;});document.querySelectorAll("[data-i18n-title]").forEach((e)=>{const v=tr(e.dataset.i18nTitle);if(e.title!==v)e.title=v;if(e.getAttribute("aria-label")!==v)e.setAttribute("aria-label",v);});document.querySelectorAll("[data-i18n-placeholder]").forEach((e)=>{const v=e.id==='classicAddress'&&state.page?.url==='aruni://home'?'':tr(e.dataset.i18nPlaceholder);if(e.placeholder!==v)e.placeholder=v;});}
 function setVisible(selector,visible){document.querySelectorAll(selector).forEach(el=>{if(el.hidden!==!visible)el.hidden=!visible;const d=visible?"":"none";if(el.style.display!==d)el.style.display=d;});}
@@ -51,7 +54,7 @@ function addressDisplay(x){
   try{const u=new URL(x.url);if(['http:','https:'].includes(u.protocol))return u.hostname;}catch{}
   return x.label||x.url;
 }
-function activeTab(x){const hasFavicon=Boolean(x.favicon),display=addressDisplay(x);return`<form class="compact-active-tab${hasFavicon?"":" no-favicon"}" data-compact-rendered data-active-tab="${x.id}"><button class="tab-action page-action" type="button" data-page-menu title="${tr("pageMenu")}"><svg viewBox="0 0 20 20"><path d="M4 5.5h12M4 10h12M4 14.5h7"/></svg></button>${fav(x)}<input id="compactAddress" class="active-address" value="${esc(display)}" placeholder="${x.url==='aruni://home'?'':tr("addressPlaceholder")}" autocomplete="off" spellcheck="false"><button class="tab-action address-favorite" type="button" data-favorites title="${tr("favorites")}"><svg viewBox="0 0 24 24"><path d="m12 4 2.47 5.27L20 10.12l-4 4.1.94 5.78L12 17.27 7.06 20 8 14.22 4 10.12l5.53-.85L12 4Z"/></svg></button><button class="tab-action reload-action${x.loading?" loading":""}" type="button" data-reload title="${x.loading?tr("stop"):tr("reload")}"><svg class="reload-svg" viewBox="0 0 24 24"><path d="M19 8.13A8 8 0 1 0 20 12M19 4v4h-4"/></svg><svg class="stop-svg" viewBox="0 0 20 20"><rect x="4.5" y="4.5" width="11" height="11" rx="2"/></svg></button><button class="tab-action close-action" type="button" data-close-active title="${tr("close")}"><svg viewBox="0 0 24 24"><path d="M4 4l16 16m0-16L4 20"/></svg></button><div class="suggestions active-suggestions" id="compactSuggestions"></div></form>`;}
+function activeTab(x){const hasFavicon=Boolean(x.readerActive||x.favicon),display=addressDisplay(x);return`<form class="compact-active-tab${hasFavicon?"":" no-favicon"}${x.readerActive?" reader-tab":""}" data-compact-rendered data-active-tab="${x.id}"><button class="tab-action page-action" type="button" data-page-menu title="${tr("pageMenu")}">${SITE_INFO_SVG}</button>${tabIcon(x)}<input id="compactAddress" class="active-address" value="${esc(display)}" placeholder="${x.url==='aruni://home'?'':tr("addressPlaceholder")}" autocomplete="off" spellcheck="false"><button class="tab-action address-favorite" type="button" data-favorites title="${tr("favorites")}"><svg viewBox="0 0 24 24"><path d="m12 4 2.47 5.27L20 10.12l-4 4.1.94 5.78L12 17.27 7.06 20 8 14.22 4 10.12l5.53-.85L12 4Z"/></svg></button><button class="tab-action reload-action${x.loading?" loading":""}" type="button" data-reload title="${x.loading?tr("stop"):tr("reload")}"><svg class="reload-svg" viewBox="0 0 24 24"><path d="M19 8.13A8 8 0 1 0 20 12M19 4v4h-4"/></svg><svg class="stop-svg" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button><button class="tab-action close-action" type="button" data-close-active title="${tr("close")}"><svg viewBox="0 0 24 24"><path d="M4 4l16 16m0-16L4 20"/></svg></button><div class="suggestions active-suggestions" id="compactSuggestions"></div></form>`;}
 let classicVisibleTabId=null,classicTabsSignature="",sidebarSignature="";
 function sizeClassicTabs(){
   if(!["classic","adaptive"].includes(document.body.dataset.layout))return;
@@ -87,9 +90,9 @@ function bindMedia(root){root.querySelectorAll('[data-mute-tab]').forEach(b=>b.o
 function classicTabMarkup(x,pinned){
   const title=x.title||x.label||tr("newTab"), symbol=title.trim().charAt(0).toUpperCase()||"•";
   const attributeTitle=esc(title).replace(/"/g,"&quot;");
-  const image=fav(x)||`<span class="favicon favicon-fallback classic-fallback" aria-hidden="true">${esc(symbol)}</span>`;
+  const image=tabIcon(x)||`<span class="favicon favicon-fallback classic-fallback" aria-hidden="true">${esc(symbol)}</span>`;
   const close=`<button class="tab-action" title="${tr("close")}" aria-label="${tr("close")}" data-close-tab="${x.id}"><svg viewBox="0 0 24 24"><path d="M4 4l16 16m0-16L4 20"/></svg></button>`;
-  return `<div class="classic-tab${pinned?" pinned":""}${x.active?" active":""}" role="tab" aria-selected="${!!x.active}" aria-label="${attributeTitle}" tabindex="0" data-tooltip="${attributeTitle}" data-tab-id="${x.id}">${image}<strong>${esc(title)}</strong><span class="tab-activity">${mediaMarkup(x)}</span>${close}</div>`;
+  return `<div class="classic-tab${pinned?" pinned":""}${x.active?" active":""}${x.readerActive?" reader-tab":""}" role="tab" aria-selected="${!!x.active}" aria-label="${attributeTitle}" tabindex="0" data-tooltip="${attributeTitle}" data-tab-id="${x.id}">${image}<strong>${esc(title)}</strong><span class="tab-activity">${mediaMarkup(x)}</span>${close}</div>`;
 }
 function reconcileClassicTabs(container,items,pinned){
   const existing=new Map([...container.children].map(n=>[Number(n.dataset.tabId),n]));
@@ -102,13 +105,13 @@ function reconcileClassicTabs(container,items,pinned){
       else {
         node.className=next.className;
         for(const name of ['aria-selected','aria-label','data-tooltip'])node.setAttribute(name,next.getAttribute(name));
-        const iconSource=String(tab.favicon||'');
+        const iconSource=String(tab.readerActive?'reader':tab.favicon||'');
         if(node.iconSource!==iconSource)node.firstElementChild.replaceWith(next.firstElementChild);
-        const title=tab.title||tab.label||tr('newTab');node.querySelector('strong').textContent=title;if(!tab.favicon)node.firstElementChild.textContent=title.trim().charAt(0).toUpperCase()||'•';
+        const title=tab.title||tab.label||tr('newTab');node.querySelector('strong').textContent=title;if(!tab.favicon&&!tab.readerActive&&node.firstElementChild.classList.contains('favicon-fallback'))node.firstElementChild.textContent=title.trim().charAt(0).toUpperCase()||'•';
         const activity=node.querySelector('.tab-activity'),media=mediaMarkup(tab);if(activity.innerHTML!==media)activity.innerHTML=media;
         const close=node.querySelector('[data-close-tab]');close.setAttribute('aria-label',tr('close'));close.dataset.tooltip=tr('close');
       }
-      node.iconSource=String(tab.favicon||'');node.tabMarkup=markup;
+      node.iconSource=String(tab.readerActive?'reader':tab.favicon||'');node.tabMarkup=markup;
     }
     if(container.children[index]!==node)container.insertBefore(node,container.children[index]||null);
   });
@@ -126,7 +129,7 @@ function renderClassicTabs(){
   }
   const previousScroll=tabStrip.scrollLeft,previousPinnedScroll=classicPinnedTabs.scrollLeft;
   const pinned=state.tabs.filter(x=>x.pinned),normal=state.tabs.filter(x=>!x.pinned);
-  const signature=JSON.stringify([state.settings?.language,state.tabs.map(x=>[x.id,x.title,x.label,x.favicon,x.active,x.pinned,x.audible,x.muted,x.microphoneActive,x.cameraActive])]);
+  const signature=JSON.stringify([state.settings?.language,state.readerActive,state.tabs.map(x=>[x.id,x.title,x.label,x.favicon,x.active,x.pinned,x.readerActive,x.audible,x.muted,x.microphoneActive,x.cameraActive])]);
   if(signature!==classicTabsSignature){
   classicTabsSignature=signature;
   reconcileClassicTabs(classicPinnedTabs,pinned,true);
@@ -175,7 +178,7 @@ function renderCompactTabs(){
   for(const x of wanted){
     let node=compactToolbar.querySelector(x.active?`[data-active-tab="${x.id}"]`:`[data-compact-rendered][data-tab-id="${x.id}"]`);
     if(!node){
-      node=document.createRange().createContextualFragment(x.active?activeTab(x):`<div role="tab" tabindex="0" class="compact-tab" data-compact-rendered data-tab-id="${x.id}">${fav(x)}</div>`).firstElementChild;
+      node=document.createRange().createContextualFragment(x.active?activeTab(x):`<div role="tab" tabindex="0" class="compact-tab${x.readerActive?" reader-tab":""}" data-compact-rendered data-tab-id="${x.id}">${tabIcon(x)}</div>`).firstElementChild;
       if(x.active){
         bindAddress(node,node.querySelector('input'),node.querySelector('.suggestions'));
         node.querySelector('[data-reload]').onclick=()=>window.browserShell.reload();
@@ -191,15 +194,23 @@ function renderCompactTabs(){
     const media=mediaMarkup(x);if(activity.innerHTML!==media){activity.innerHTML=media;bindMedia(activity);}
     node.dataset.tooltip=x.title||x.label||tr('newTab');
     node.removeAttribute('title');
-    const src=x.url==='aruni://settings'?'settings-icon.svg':x.favicon;
+    node.classList.toggle('reader-tab',Boolean(x.readerActive));
+    const src=x.readerActive?'':(x.url==='aruni://settings'?'settings-icon.svg':x.favicon);
+    let readerIcon=node.querySelector('.reader-favicon');
     let icon=node.querySelector('img.favicon');
-    if(src){
-      if(!icon){icon=document.createElement('img');icon.className='favicon';icon.alt='';x.active?node.querySelector('input').before(icon):node.prepend(icon);}
-      if(icon.getAttribute('src')!==src)icon.src=src;
-      icon.classList.toggle('settings-favicon',x.url==='aruni://settings');
-    }else icon?.remove();
+    if(x.readerActive){
+      icon?.remove();
+      if(!readerIcon){readerIcon=document.createRange().createContextualFragment(READER_SVG).firstElementChild;x.active?node.querySelector('input').before(readerIcon):node.prepend(readerIcon);}
+    }else{
+      readerIcon?.remove();
+      if(src){
+        if(!icon){icon=document.createElement('img');icon.className='favicon';icon.alt='';x.active?node.querySelector('input').before(icon):node.prepend(icon);}
+        if(icon.getAttribute('src')!==src)icon.src=src;
+        icon.classList.toggle('settings-favicon',x.url==='aruni://settings');
+      }else icon?.remove();
+    }
     if(x.active){
-      node.classList.toggle('no-favicon',!src);
+      node.classList.toggle('no-favicon',!(src||x.readerActive));
       const input=node.querySelector('input');
       if(document.activeElement!==input)input.value=addressDisplay(x);
       input.placeholder=x.url==='aruni://home'?'':tr('addressPlaceholder');
@@ -396,10 +407,10 @@ for(const event of ['resize','pagehide'])addEventListener(event,cancelTabMotion)
 tabReducedMotion.addEventListener('change',cancelTabMotion);
 document.addEventListener('pointerdown',e=>{if(e.target.closest(tabDropSelector))cancelTabMotion();},true);
 window.addEventListener('resize',queueTabDropLayout);
-function renderSidebar(){const signature=JSON.stringify([state.settings?.language,state.tabs.map(x=>[x.id,x.title,x.label,x.favicon,x.active])]);if(signature===sidebarSignature)return;sidebarSignature=signature;const box=$("#sidebarTabs");$("#sidebarCount").textContent=`${state.tabs.length} ${tr("opened")}`;box.innerHTML=state.tabs.map((x)=>`<div class="sidebar-tab${x.active?" active":""}">${fav(x,"sidebar-favicon")}<button data-select="${x.id}"><strong>${esc(x.title||tr("newTab"))}</strong><small>${esc(x.label)}</small></button><button data-close="${x.id}">×</button></div>`).join("");fallbacks(box);box.querySelectorAll("[data-select]").forEach((b)=>b.onclick=()=>window.browserShell.switchTab(+b.dataset.select));box.querySelectorAll("[data-close]").forEach((b)=>b.onclick=()=>window.browserShell.closeTab(+b.dataset.close));}
+function renderSidebar(){const signature=JSON.stringify([state.settings?.language,state.tabs.map(x=>[x.id,x.title,x.label,x.favicon,x.active,x.readerActive])]);if(signature===sidebarSignature)return;sidebarSignature=signature;const box=$("#sidebarTabs");$("#sidebarCount").textContent=`${state.tabs.length} ${tr("opened")}`;box.innerHTML=state.tabs.map((x)=>`<div class="sidebar-tab${x.active?" active":""}${x.readerActive?" reader-tab":""}">${tabIcon(x,"sidebar-favicon")}<button data-select="${x.id}"><strong>${esc(x.title||tr("newTab"))}</strong><small>${esc(x.label)}</small></button><button data-close="${x.id}">×</button></div>`).join("");fallbacks(box);box.querySelectorAll("[data-select]").forEach((b)=>b.onclick=()=>window.browserShell.switchTab(+b.dataset.select));box.querySelectorAll("[data-close]").forEach((b)=>b.onclick=()=>window.browserShell.closeTab(+b.dataset.close));}
 let pendingState=null,stateFrame=0;
 function renderState(v){pendingState=v||pendingState||state;if(stateFrame)return;stateFrame=requestAnimationFrame(()=>{stateFrame=0;applyState(pendingState);pendingState=null;});}
-function applyState(v){state=v||state;appearance();renderTabs();backButtons.forEach((button)=>button.disabled=!state.page?.canGoBack);sidebar.classList.toggle("visible",!!state.sidebarVisible&&!state.bookmarksSidebarVisible);if((!state.sidebarVisible||state.bookmarksSidebarVisible)&&sidebar.contains(document.activeElement))sidebarButtons.find(b=>b.getClientRects().length)?.focus();sidebar.inert=!state.sidebarVisible||!!state.bookmarksSidebarVisible;sidebarButtons.forEach((button)=>button.classList.toggle("active",!!state.sidebarVisible&&!state.bookmarksSidebarVisible));[$("#windowMaximize"),$("#compactWindowMaximize")].forEach((m)=>{const mk=(state.maximized?"1":"0")+state.settings?.language;if(m.dataset.aruniMax===mk)return;m.dataset.aruniMax=mk;m.title=state.maximized?tr("restore"):tr("maximize");m.innerHTML=state.maximized?'<svg viewBox="0 0 24 24"><rect x="8.25" y="5.25" width="10.5" height="10.5"/><path d="M15.75 15.75v3h-10.5v-10.5h3"/></svg>':'<svg viewBox="0 0 24 24"><rect x="5.25" y="5.25" width="13.5" height="13.5"/></svg>';});document.title=state.page?.title?`${state.page.title} — Aruni`:"Aruni";renderSidebar();}
+function applyState(v){state=v||state;if(state.readerActive){const current=state.tabs.find(tab=>tab.active);if(current)current.readerActive=true;}appearance();renderTabs();backButtons.forEach((button)=>button.disabled=!state.page?.canGoBack);sidebar.classList.toggle("visible",!!state.sidebarVisible&&!state.bookmarksSidebarVisible);if((!state.sidebarVisible||state.bookmarksSidebarVisible)&&sidebar.contains(document.activeElement))sidebarButtons.find(b=>b.getClientRects().length)?.focus();sidebar.inert=!state.sidebarVisible||!!state.bookmarksSidebarVisible;sidebarButtons.forEach((button)=>button.classList.toggle("active",!!state.sidebarVisible&&!state.bookmarksSidebarVisible));[$("#windowMaximize"),$("#compactWindowMaximize")].forEach((m)=>{const mk=(state.maximized?"1":"0")+state.settings?.language;if(m.dataset.aruniMax===mk)return;m.dataset.aruniMax=mk;m.title=state.maximized?tr("restore"):tr("maximize");m.innerHTML=state.maximized?'<svg viewBox="0 0 24 24"><rect x="8.25" y="5.25" width="10.5" height="10.5"/><path d="M15.75 15.75v3h-10.5v-10.5h3"/></svg>':'<svg viewBox="0 0 24 24"><rect x="5.25" y="5.25" width="13.5" height="13.5"/></svg>';});document.title=state.page?.title?`${state.page.title} — Aruni`:"Aruni";renderSidebar();}
 function closePanel(){rightPanel="";[favoritesPanel,downloadsPanel].forEach((x)=>x.classList.remove("open"));[...favoritesButtons,...downloadsButtons,...vpnButtons,...settingsButtons].forEach((x)=>x.classList.remove("active"));window.browserShell.setRightPanel(0);}
 function openPanel(type){if(type==="settings")return window.browserShell.openSettingsWindow();if(rightPanel===type)return closePanel();closePanel();rightPanel=type;const map={favorites:[favoritesPanel,favoritesButtons,330],downloads:[downloadsPanel,downloadsButtons,350]},[panel,buttons,width]=map[type];panel.classList.add("open");buttons.forEach((button)=>button.classList.add("active"));window.browserShell.setRightPanel(width);}
 function bytes(n){n=+n||0;return n<1024?`${n} B`:n<1048576?`${Math.round(n/1024)} KB`:`${(n/1048576).toFixed(1)} MB`;}

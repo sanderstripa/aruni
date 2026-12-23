@@ -197,15 +197,29 @@ def plan(source):
       const shell = window.browserShell;
       const settings = await shell.getSettings();
       const en = settings.language === "en";
+      let zoom = 100;
+      try { zoom = (await shell.getCurrentSite())?.zoom || 100; } catch {}
       const command = await shell.showMenu([
-        {command:1,label:en?"Settings":"Настройки"},
-        {command:2,label:en?"Downloads":"Загрузки"},
+        {command:3,label:en?"New tab":"Новая вкладка",accelerator:"Ctrl+T"},
+        {command:7,label:en?"New window":"Новое окно",accelerator:"Ctrl+N"},
+        {command:4,label:en?"New incognito tab":"Новая вкладка инкогнито",accelerator:"Ctrl+Shift+N"},
+        {type:"separator"},
+        {command:8,label:en?"Bookmarks":"Закладки"},
         {command:5,label:en?"History":"История",accelerator:"Ctrl+H"},
+        {command:2,label:en?"Downloads":"Загрузки",accelerator:"Ctrl+J"},
+        {command:9,label:en?"Extensions":"Расширения"},
+        {type:"separator"},
+        {command:10,label:en?"Print…":"Печать…",accelerator:"Ctrl+P"},
+        {label:en?"Zoom":"Масштаб",children:[
+          {command:11,label:en?"Zoom out":"Уменьшить",accelerator:"Ctrl+-"},
+          {command:12,label:(en?"Reset zoom":"Сбросить масштаб")+" ("+zoom+"%)",accelerator:"Ctrl+0"},
+          {command:13,label:en?"Zoom in":"Увеличить",accelerator:"Ctrl++"},
+        ]},
+        {type:"separator"},
+        {command:1,label:en?"Settings":"Настройки"},
         {command:6,label:en?"Clear browsing data…":"Очистить данные браузера…",accelerator:"Ctrl+Shift+Delete"},
         {type:"separator"},
-        {command:3,label:en?"New tab":"Новая вкладка"},
-        {command:7,label:en?"New window":"Новое окно",accelerator:"Ctrl+N"},
-        {command:4,label:en?"New incognito tab":"Новая вкладка инкогнито"},
+        {command:14,label:en?"Exit":"Выход",accelerator:"Alt+F4"},
       ],x,y);
       if(command===1)return shell.openSettingsWindow();
       if(command===2)return emit("openDownloads");
@@ -213,6 +227,13 @@ def plan(source):
       if(command===7)return invoke("browser.newWindow");
       if(command===4)return shell.newIncognito();
       if(command===5||command===6)return shell.openHistory(command===6);
+      if(command===8)return shell.setBookmarksSidebar(true);
+      if(command===9)return shell.openSettingsWindow("extensions");
+      if(command===10)return invoke("browser.print");
+      if(command===11)return invoke("browser.zoom","out");
+      if(command===12)return invoke("browser.zoom","reset");
+      if(command===13)return invoke("browser.zoom","in");
+      if(command===14)return invoke("browser.exit");
     },''')
     bridge = replace_once(bridge,
         '    updateTabDropLayout: layout => invoke("browser.tabDrag.layout",layout),\n'

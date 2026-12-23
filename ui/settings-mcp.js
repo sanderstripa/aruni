@@ -137,7 +137,8 @@
     form.append(input, sub, level, add);
     const list = el('div', undefined, 'mcp-allow-list');
     const tools = el('div', undefined, 'mcp-tools');
-    host.append(toggleRow, note, form, list, tools);
+    const folder = el('div', undefined, 'mcp-files');
+    host.append(toggleRow, note, form, list, tools, folder);
     const toolNames = [
       ['tabs_list', 'Список вкладок', 'List tabs'],
       ['tab_open', 'Открыть вкладку', 'Open tab'],
@@ -145,6 +146,10 @@
       ['navigate', 'Перейти', 'Navigate'],
       ['page_read', 'Прочитать страницу', 'Read page'],
       ['screenshot', 'Снимок экрана', 'Screenshot'],
+      ['click', 'Нажать', 'Click'],
+      ['type', 'Ввести текст', 'Type'],
+      ['download', 'Скачать', 'Download'],
+      ['upload', 'Загрузить файл', 'Upload'],
     ];
     function paint(state) {
       toggle.checked = state.allowlistEnabled !== false;
@@ -198,6 +203,20 @@
         row.append(el('span', t(ru, en)), box);
         tools.append(row);
       }
+      tools.append(el('p', t('Клик, ввод, скачивание и загрузка включены по умолчанию, но работают только на сайтах с уровнем «чтение и действия». Опасные действия ждут подтверждения владельца в окне браузера.',
+        'Click, type, download and upload are on by default, but work only on sites with the read-and-act level. Dangerous actions wait for the owner to confirm in the browser window.'), 'note'));
+      folder.replaceChildren();
+      folder.append(el('b', t('Папка файлов агента', 'Agent files folder')));
+      folder.append(el('p', t('Скачивание и загрузка используют только эту папку. Агент не может выбрать другой путь.',
+        'Download and upload use only this folder. The agent cannot choose another path.'), 'note'));
+      const path = el('code', state.filesFolder || '', 'mcp-endpoint');
+      const open = button(t('Открыть папку', 'Open folder'), async () => {
+        const result = await ui.invoke('mcp.openFilesFolder');
+        if (result.ok === false) throw Error(result.error);
+      });
+      const folderActions = el('div', undefined, 'mcp-actions');
+      folderActions.append(open);
+      folder.append(path, folderActions);
     }
     toggle.onchange = async () => {
       try {

@@ -22,6 +22,8 @@ inline constexpr char kAllowlistEnabledPref[] = "aruni.mcp.allowlist_enabled";
 inline constexpr char kAllowlistPref[] = "aruni.mcp.allowlist";
 inline constexpr char kToolsPref[] = "aruni.mcp.tools";
 inline constexpr int kAuditRetentionDays = 30;
+inline constexpr int kConfirmTimeoutSeconds = 60;
+inline constexpr char kAiFilesFolderName[] = "Aruni AI";
 
 enum class OriginStatus { kAllow, kReject };
 
@@ -31,8 +33,12 @@ OriginStatus CheckOrigin(std::string_view origin);
 bool ConstantTimeEquals(std::string_view left, std::string_view right);
 
 bool IsStage1Tool(std::string_view name);
+bool IsStage3Tool(std::string_view name);
+bool IsKnownTool(std::string_view name);
 bool IsForbiddenCapability(std::string_view name);
 std::vector<std::string_view> Stage1Tools();
+std::vector<std::string_view> Stage3Tools();
+std::vector<std::string_view> KnownTools();
 
 enum class AccessLevel { kRead, kAct };
 
@@ -91,6 +97,54 @@ NavigateDecision EvaluateNavigate(std::string_view url, const SitePolicy& policy
 
 bool ToolEnabled(std::string_view name, const std::vector<std::string>& disabled_tools);
 AccessLevel RequiredLevelForTool(std::string_view name);
+
+struct ElementInfo {
+  std::string tag;
+  std::string type;
+  std::string role;
+  std::string name;
+  std::string id;
+  std::string text;
+  std::string autocomplete;
+  std::string form_method;
+  std::string href;
+  std::string placeholder;
+  bool hidden = false;
+  bool in_form = false;
+  bool download = false;
+  bool described = false;
+};
+
+enum class ConfirmKind {
+  kNone,
+  kSubmit,
+  kPurchase,
+  kDelete,
+  kDownload,
+  kUpload,
+  kCrossOrigin,
+  kUnclear
+};
+
+struct ConfirmDecision {
+  bool needed = false;
+  ConfirmKind kind = ConfirmKind::kNone;
+  std::string reason;
+};
+
+bool IsSensitiveField(const ElementInfo& element);
+std::string SensitiveFieldError(const ElementInfo& element);
+bool LooksLikePurchaseText(std::string_view text);
+bool LooksLikeDeleteText(std::string_view text);
+bool LooksLikeSubmitText(std::string_view text);
+ConfirmDecision EvaluateConfirmation(std::string_view tool,
+                                     const ElementInfo& element,
+                                     std::string_view page_url,
+                                     bool submit_requested,
+                                     bool used_coordinates);
+bool PathIsInsideFolder(std::string_view folder, std::string_view candidate);
+std::string SanitizeDownloadName(std::string_view name);
+std::string ConfirmKindName(ConfirmKind kind);
 
 bool LooksLikeLoginPage(bool has_password_field,
                         std::string_view url,

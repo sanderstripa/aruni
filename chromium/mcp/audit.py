@@ -15,7 +15,10 @@ from urllib.parse import urlparse
 
 RETENTION_DAYS = 30
 ALLOWED_RESULTS = {"ok", "blocked", "error", "login_required", "stopped"}
-STAGE_TOOLS = {"tabs_list", "tab_open", "tab_close", "navigate", "page_read", "screenshot"}
+STAGE_TOOLS = {
+    "tabs_list", "tab_open", "tab_close", "navigate", "page_read", "screenshot",
+    "click", "type", "download", "upload",
+}
 
 
 def origin_only(url: str) -> str:

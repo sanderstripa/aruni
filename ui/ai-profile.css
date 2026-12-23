@@ -83,3 +83,31 @@ body[data-ai-profile="true"] .aruni-ai-stop { display: inline-flex; }
   -webkit-app-region: no-drag;
 }
 body[data-ai-profile="true"] .aruni-ai-badge { display: inline-flex; }
+.aruni-ai-confirm {
+  position: fixed;
+  z-index: 260;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(420px, calc(100vw - 32px));
+  display: grid;
+  gap: 8px;
+  padding: 18px 18px 16px;
+  color: var(--text);
+  background: var(--panel, var(--surface, #fff));
+  border: 1px solid color-mix(in srgb, var(--ai-accent, #c45c12) 45%, var(--line, #ddd));
+  border-radius: 14px;
+  box-shadow: 0 16px 40px var(--shadow, #0003);
+}
+.aruni-ai-confirm[hidden] { display: none; }
+.aruni-ai-confirm strong { font: var(--type-control, 14px/20px system-ui); }
+.aruni-ai-confirm p { margin: 0; color: var(--muted, #555); font: var(--type-caption, 12px/16px system-ui); }
+.aruni-ai-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.aruni-ai-confirm-actions button {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font: var(--type-control, 14px/20px system-ui);
+}
+.aruni-ai-confirm-deny { background: var(--field, #f3f3f3); color: var(--text); }
+.aruni-ai-confirm-allow { background: var(--ai-accent, #c45c12); color: #fff; }

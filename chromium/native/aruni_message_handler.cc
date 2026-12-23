@@ -1593,6 +1593,8 @@ AruniMessageHandler::AruniMessageHandler(BrowserWindowInterface* browser)
       static_cast<download::AllDownloadItemNotifier::Observer*>(this));
   permission_prompts_changed_ = aruni::OnPermissionPromptsChanged(base::BindRepeating(
       &AruniMessageHandler::ScheduleState, base::Unretained(this)));
+  aruni::AddMcpStateObserver(base::BindRepeating(
+      &AruniMessageHandler::ScheduleState, base::Unretained(this)));
 }
 AruniMessageHandler::~AruniMessageHandler() {
   aruni::UnregisterAiWindow(browser_);
@@ -1820,6 +1822,19 @@ base::DictValue AruniMessageHandler::Snapshot() const {
   state.Set("mcpLoginRequired", aruni::IsAiProfile(browser_->GetProfile()) &&
                                    aruni::LoginRequiredBanner());
   state.Set("mcpLoginUrl", aruni::LoginRequiredUrl());
+  if (aruni::IsAiProfile(browser_->GetProfile())) {
+    if (auto prompt = aruni::PendingMcpConfirmPrompt()) {
+      base::DictValue confirm;
+      confirm.Set("id", prompt->id);
+      confirm.Set("site", prompt->site);
+      confirm.Set("action", prompt->action);
+      confirm.Set("element", prompt->element);
+      confirm.Set("client", prompt->client);
+      confirm.Set("tool", prompt->tool);
+      confirm.Set("kind", prompt->kind);
+      state.Set("mcpConfirmPrompt", std::move(confirm));
+    }
+  }
   // These missing integrations are deliberately explicit in the native state.
   base::DictValue capabilities;
   capabilities.Set("vpn", BUILDFLAG(IS_WIN));
@@ -2897,8 +2912,24 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
     ok(base::Value(aruni::ClearMcpAuditForOwner(browser_->GetProfile())));
     return;
   }
+  if (action == "settings.mcp.openFilesFolder") {
+    ok(base::Value(aruni::OpenMcpFilesFolder(browser_->GetProfile())));
+    return;
+  }
   if (action == "browser.mcp.stop") {
     aruni::StopMcpFromOwner(browser_->GetProfile());
+    ok();
+    return;
+  }
+  if (action == "browser.mcp.confirm") {
+    const auto* options = payload.GetIfDict();
+    const auto request = options ? options->FindInt("id") : std::nullopt;
+    const auto* decision = options ? options->FindString("decision") : nullptr;
+    if (!request || !decision ||
+        !aruni::RespondMcpConfirmation(browser_->GetProfile(), *request, *decision)) {
+      fail("The confirmation request is no longer pending");
+      return;
+    }
     ok();
     return;
   }
@@ -4746,7 +4777,14 @@ void AruniMessageHandler::OnManagerInitialized(content::DownloadManager*) {
   ScheduleDownloads();
 }
 void AruniMessageHandler::OnDownloadCreated(content::DownloadManager*,
-                                           download::DownloadItem*) {
+                                           download::DownloadItem* item) {
+  if (item && aruni::IsAiProfile(browser_->GetProfile())) {
+    aruni::ApplyAiDownloadFolder(browser_->GetProfile());
+    const auto target = item->GetTargetFilePath().AsUTF8Unsafe();
+    if (!target.empty() && !aruni::ConfineAiDownloadPath(target)) {
+      item->Cancel(true);
+    }
+  }
   ScheduleDownloads();
 }
 void AruniMessageHandler::OnDownloadUpdated(content::DownloadManager*,

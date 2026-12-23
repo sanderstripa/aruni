@@ -1,7 +1,7 @@
 {
   "kind": "build-environment-only",
   "platform": "Windows-11-10.0.26100-SP0",
-  "work_root": "C:\\sonect-build",
+  "work_root": "C:\\aruni-build",
   "free_disk_bytes": 141752619008,
   "logical_cpus": 8,
   "browser_built": false,

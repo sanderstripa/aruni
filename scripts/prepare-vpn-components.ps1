@@ -8,7 +8,7 @@ $stamps=@{}
 foreach($id in @('xray','sudoku')){
  $pin=$pins.$id
  if($pin.url -notmatch ('^https://github.com/'+[regex]::Escape($pin.repository)+'/releases/download/') -or $pin.sha256 -notmatch '^[a-f0-9]{64}$'){throw 'Invalid VPN component pin'}
- $temp=Join-Path $tempRoot ('sonect-core-'+[guid]::NewGuid().ToString('N'))
+ $temp=Join-Path $tempRoot ('aruni-core-'+[guid]::NewGuid().ToString('N'))
  New-Item -ItemType Directory -Force $temp | Out-Null
  $resolvedTemp=(Resolve-Path -LiteralPath $temp).Path
  if($resolvedTemp -ne [IO.Path]::GetFullPath($temp) -or
@@ -38,10 +38,10 @@ foreach($id in @('xray','sudoku')){
 $stamps|ConvertTo-Json -Depth 5|Set-Content (Join-Path $Destination 'components.json') -Encoding utf8NoBOM
 Push-Location (Join-Path $source 'helper')
 try{
- $env:SONECT_VPN_FIXTURE_BIN = (Resolve-Path $Destination).Path
+ $env:ARUNI_VPN_FIXTURE_BIN = (Resolve-Path $Destination).Path
  go test -v ./...
  if($LASTEXITCODE -ne 0){throw 'VPN helper tests failed'}
- $targetExe=Join-Path (Resolve-Path $Destination).Path 'SonectVpnHost.exe'
+ $targetExe=Join-Path (Resolve-Path $Destination).Path 'AruniVpnHost.exe'
  go build -trimpath -ldflags '-s -w' -o $targetExe .
  if($LASTEXITCODE -ne 0){throw 'VPN helper build failed'}
-}finally{Remove-Item Env:SONECT_VPN_FIXTURE_BIN -ErrorAction SilentlyContinue;Pop-Location}
+}finally{Remove-Item Env:ARUNI_VPN_FIXTURE_BIN -ErrorAction SilentlyContinue;Pop-Location}

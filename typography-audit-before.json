@@ -1221,7 +1221,7 @@
   },
   {
     "file": "ui\\theme.css",
-    "selector": ".soulu-tooltip",
+    "selector": ".aruni-tooltip",
     "before": [
       "font-size:12px;",
       "line-height:1.4;"
@@ -1230,7 +1230,7 @@
   },
   {
     "file": "ui\\theme.css",
-    "selector": ".soulu-tooltip small",
+    "selector": ".aruni-tooltip small",
     "before": [
       "font-size:11px;"
     ],

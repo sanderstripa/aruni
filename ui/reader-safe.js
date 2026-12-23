@@ -36,5 +36,5 @@
     for (const child of template.content.childNodes) copy(child, fragment, 0);
     return fragment;
   }
-  window.sonectReaderSafe = Object.freeze({content, webURL});
+  window.aruniReaderSafe = Object.freeze({content, webURL});
 })();

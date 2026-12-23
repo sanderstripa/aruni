@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="ui/sonect-icon.png" width="150" alt="Sonect">
+  <img src="ui/aruni-icon.png" width="150" alt="Aruni">
 </p>
 
-<h1 align="center">Sonect</h1>
+<h1 align="center">Aruni</h1>
 
 <p align="center">
   A Windows browser on native Chromium with its own interface, built-in VPN,
@@ -11,12 +11,12 @@
 
 ---
 
-**[Download Sonect 1.1.0 Preview for Windows x64](https://github.com/sanderstripa/sonect/releases/download/v1.1.0/Sonect-1.1.0-Preview-Release-x64.exe)** · [Release notes and checksums](https://github.com/sanderstripa/sonect/releases/tag/v1.1.0)
+**[Download Aruni 1.1.0 Preview for Windows x64](https://github.com/sanderstripa/sonect/releases/download/v1.1.0/Sonect-1.1.0-Preview-Release-x64.exe)** · [Release notes and checksums](https://github.com/sanderstripa/sonect/releases/tag/v1.1.0)
 
 ## About
 
-Sonect is an experimental browser for Windows. It is built on **native Chromium**
-(currently 160.0.8195.20): the Sonect interface runs as a trusted WebUI surface
+Aruni is an experimental browser for Windows. It is built on **native Chromium**
+(currently 160.0.8195.20): the Aruni interface runs as a trusted WebUI surface
 inside Chromium's own browser window, and a small native layer connects it to
 tabs, profiles, history, bookmarks, settings and Windows integration.
 
@@ -24,7 +24,7 @@ The idea: an interface that does not take up half of the screen, settings where
 you expect them, and a VPN that is part of the browser and does not change the
 Windows system proxy.
 
-Sonect is in the Preview stage and is actively evolving.
+Aruni is in the Preview stage and is actively evolving.
 
 ## What it includes
 
@@ -35,7 +35,7 @@ Sonect is in the Preview stage and is actively evolving.
 - **Tab overview, bookmarks sidebar, Home page** with weather and search.
 - **Profiles** with separate cookies, cache, sessions and site data, plus an
   incognito mode.
-- **Built-in VPN** (Xray and Sudoku configurations) that works inside Sonect
+- **Built-in VPN** (Xray and Sudoku configurations) that works inside Aruni
   and does not touch the Windows system proxy.
 - **Address bar** that combines URL input and search, with suggestions from
   history, bookmarks and open tabs.
@@ -65,13 +65,13 @@ build and installer procedure.
 | Path | Contents |
 | --- | --- |
 | `chromium/` | Native Chromium overlay: source patcher, native handlers, WebUI bridge, build and installer scripts, tests |
-| `ui/` | Sonect interface (HTML, CSS, JS), fonts, branding, third-party scripts |
+| `ui/` | Aruni interface (HTML, CSS, JS), fonts, branding, third-party scripts |
 | `vpn/` | VPN helper and native host |
-| `cef/soulu/adblock/` | Ad-blocking engine (Rust) and filter lists. The folder name is historical; it is used by the Chromium build |
+| `adblock/` | Ad-blocking engine (Rust) and filter lists used by the Chromium build |
 | `installer/` | Installer assets and typography metrics |
 | `scripts/` | Branding, typography, VPN component and runtime preparation scripts |
 
 ---
 
-Sonect is under active development. Some Preview features may change as the
+Aruni is under active development. Some Preview features may change as the
 project evolves.

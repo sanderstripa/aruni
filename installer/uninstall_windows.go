@@ -50,8 +50,8 @@ func (a *Adapter) Remove() error {
 		return err
 	}
 	root, err := core.ValidateDir(filepath.Dir(self))
-	if !strings.EqualFold(filepath.Base(self), "Uninstall Sonect.exe") {
-		return fmt.Errorf("use the installed Sonect uninstaller")
+	if !strings.EqualFold(filepath.Base(self), "Uninstall Aruni.exe") {
+		return fmt.Errorf("use the installed Aruni uninstaller")
 	}
 	if err != nil {
 		return err
@@ -60,7 +60,7 @@ func (a *Adapter) Remove() error {
 	if err != nil {
 		return err
 	}
-	target, err := core.OwnedPath(root, "Uninstall Sonect.exe")
+	target, err := core.OwnedPath(root, "Uninstall Aruni.exe")
 	if err != nil {
 		return err
 	}
@@ -73,10 +73,14 @@ func (a *Adapter) Remove() error {
 		return err
 	}
 	dataDirs := []string{
+		filepath.Join(local, "Aruni"), filepath.Join(roaming, "Aruni"),
+		filepath.Join(local, "AruniUpdate"),
+		filepath.Join(local, "AruniChromium"), filepath.Join(roaming, "AruniChromium"),
+		// Legacy profile roots from earlier product names.
 		filepath.Join(local, "Sonect"), filepath.Join(roaming, "Sonect"),
 		filepath.Join(local, "SonectUpdate"),
-		// The native 1.0.88 overlay used this product root in both locations.
 		filepath.Join(local, "SonectChromium"), filepath.Join(roaming, "SonectChromium"),
+		filepath.Join(local, "Soulu"), filepath.Join(roaming, "Soulu"),
 	}
 	for _, dir := range dataDirs {
 		if strings.EqualFold(root, dir) || strings.HasPrefix(strings.ToLower(root), strings.ToLower(dir)+string(os.PathSeparator)) ||
@@ -87,14 +91,14 @@ func (a *Adapter) Remove() error {
 			return err
 		}
 	}
-	script := "$root=" + psPath(root) + ";$update=" + psPath(filepath.Join(local, "SonectUpdate")) + ";$phase=1;" + uninstallScript
+	script := "$root=" + psPath(root) + ";$update=" + psPath(filepath.Join(local, "AruniUpdate")) + ";$phase=1;" + uninstallScript
 	if output, err := launchUninstallScript(script).CombinedOutput(); err != nil {
-		return fmt.Errorf("Sonect integration cleanup failed: %w: %s", err, output)
+		return fmt.Errorf("Aruni integration cleanup failed: %w: %s", err, output)
 	}
 	for _, dir := range dataDirs {
 		// Go's Windows RemoveAll removes directory reparse points as links.
 		if err := os.RemoveAll(dir); err != nil {
-			return fmt.Errorf("remove Sonect data: %w", err)
+			return fmt.Errorf("remove Aruni data: %w", err)
 		}
 	}
 	if log, err := chromiumLog(root); err != nil {
@@ -102,7 +106,7 @@ func (a *Adapter) Remove() error {
 	} else if log != "" {
 		paths = append(paths, log)
 	}
-	for _, name := range []string{"Sonect", "SonectChromium"} {
+	for _, name := range []string{"Aruni", "AruniChromium"} {
 		previous := filepath.Join(local, "Programs", name)
 		if !strings.EqualFold(previous, root) {
 			if err := removeLegacyRemainder(previous, root, dirs); err != nil {
@@ -111,7 +115,7 @@ func (a *Adapter) Remove() error {
 		}
 	}
 	for _, path := range paths {
-		if err := removeSonectFile(path); err != nil {
+		if err := removeAruniFile(path); err != nil {
 			return err
 		}
 	}
@@ -126,12 +130,12 @@ func (a *Adapter) Remove() error {
 		}
 	}
 	if output, err := launchUninstallScript("$root=" + psPath(root) + ";$phase=2;" + uninstallScript).CombinedOutput(); err != nil {
-		return fmt.Errorf("Sonect registration cleanup failed: %w: %s", err, output)
+		return fmt.Errorf("Aruni registration cleanup failed: %w: %s", err, output)
 	}
 	viewCaches := []string{
-		filepath.Join(roaming, "Sonect Setup"),
-		filepath.Join(roaming, "Uninstall Sonect.exe"),
-		filepath.Join(roaming, "Uninstall SonectChromium.exe"),
+		filepath.Join(roaming, "Aruni Setup"),
+		filepath.Join(roaming, "Uninstall Aruni.exe"),
+		filepath.Join(roaming, "Uninstall AruniChromium.exe"),
 	}
 	for _, dir := range viewCaches {
 		if _, err := core.ValidateDir(dir); err != nil {
@@ -153,13 +157,13 @@ func installationFiles(root, self string) ([]string, map[string]bool, string, er
 		return nil, nil, "", err
 	}
 	var manifest core.FileManifest
-	if err := json.Unmarshal(raw, &manifest); err != nil || manifest.Product != "sonect-native" ||
-		!slices.Contains(manifest.Files, "Sonect.exe") {
-		return nil, nil, "", fmt.Errorf("invalid Sonect ownership manifest")
+	if err := json.Unmarshal(raw, &manifest); err != nil || manifest.Product != "aruni-native" ||
+		!slices.Contains(manifest.Files, "Aruni.exe") {
+		return nil, nil, "", fmt.Errorf("invalid Aruni ownership manifest")
 	}
 	paths := make([]string, 0, len(manifest.Files))
 	dirs := map[string]bool{}
-	for _, name := range append(manifest.Files, "Uninstall SonectChromium.exe") {
+	for _, name := range append(manifest.Files, "Uninstall AruniChromium.exe") {
 		path, err := core.OwnedPath(root, name)
 		if err != nil {
 			return nil, nil, "", err
@@ -258,7 +262,7 @@ func removeLegacyRemainder(previous, current string, currentDirs map[string]bool
 		return err
 	}
 	if log != "" {
-		if err := removeSonectFile(log); err != nil {
+		if err := removeAruniFile(log); err != nil {
 			return err
 		}
 	}
@@ -270,7 +274,7 @@ func removeLegacyRemainder(previous, current string, currentDirs map[string]bool
 	return os.Remove(previous)
 }
 
-func removeSonectFile(path string) error {
+func removeAruniFile(path string) error {
 	if err := os.Remove(path); err == nil || os.IsNotExist(err) {
 		return nil
 	} else if errors.Is(err, windows.ERROR_SHARING_VIOLATION) || errors.Is(err, windows.ERROR_LOCK_VIOLATION) {
@@ -349,7 +353,7 @@ try {
     }
 } catch {
     $shell = New-Object -ComObject WScript.Shell
-    [void]$shell.Popup("Не удалось завершить удаление Sonect. / Sonect removal could not finish." + [Environment]::NewLine + $_.Exception.Message, 0, "Sonect", 16)
+    [void]$shell.Popup("Не удалось завершить удаление Aruni. / Aruni removal could not finish." + [Environment]::NewLine + $_.Exception.Message, 0, "Aruni", 16)
     exit 1
 }
 `

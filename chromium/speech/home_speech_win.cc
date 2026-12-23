@@ -212,7 +212,7 @@ Result Transcribe(Audio& audio, const wchar_t* model_path, const char* language,
 
 }  // namespace
 
-extern "C" __declspec(dllexport) int SonectRecognizeHomeSpeech(
+extern "C" __declspec(dllexport) int AruniRecognizeHomeSpeech(
     const wchar_t* model_path, const char* language, Cancelled cancelled,
     Progress progress, void* context, char* output, size_t capacity) {
   if (!model_path || !language || !cancelled || !progress || !output || !capacity) return kUnavailable;

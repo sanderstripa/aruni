@@ -1,34 +1,34 @@
 /* Host geometry only. Toolbar design comes unchanged from ui/. */
 html, body { height: 100%; overflow: hidden; }
-#souluChromiumContent {
+#aruniChromiumContent {
   position: fixed;
-  top: var(--sonect-content-top, var(--content-top, var(--geometry-main-toolbar)));
-  left: var(--sonect-bookmarks-width, 0px);
-  right: var(--sonect-right-panel-width, 0px);
+  top: var(--aruni-content-top, var(--content-top, var(--geometry-main-toolbar)));
+  left: var(--aruni-bookmarks-width, 0px);
+  right: var(--aruni-right-panel-width, 0px);
   bottom: 0;
   z-index: 0;
 }
 body[data-layout="classic"] {
-  --sonect-content-top: var(--geometry-classic-toolbar);
+  --aruni-content-top: var(--geometry-classic-toolbar);
 }
 body[data-layout="classic"][data-bookmarks-bar="true"] {
-  --sonect-content-top: calc(var(--geometry-classic-toolbar) + var(--geometry-bookmarks));
+  --aruni-content-top: calc(var(--geometry-classic-toolbar) + var(--geometry-bookmarks));
 }
-body:has(#favoritesPanel.open) { --sonect-right-panel-width: 330px; }
-body:has(#downloadsPanel.open) { --sonect-right-panel-width: 350px; }
-body[data-fullscreen="true"] #souluChromiumContent { inset: 0; }
-#sonectOnboardingSurface {
+body:has(#favoritesPanel.open) { --aruni-right-panel-width: 330px; }
+body:has(#downloadsPanel.open) { --aruni-right-panel-width: 350px; }
+body[data-fullscreen="true"] #aruniChromiumContent { inset: 0; }
+#aruniOnboardingSurface {
   position: fixed;
-  inset: var(--sonect-content-top, var(--content-top, var(--geometry-main-toolbar))) 0 0;
+  inset: var(--aruni-content-top, var(--content-top, var(--geometry-main-toolbar))) 0 0;
   width: 100%;
-  height: calc(100% - var(--sonect-content-top, var(--content-top, var(--geometry-main-toolbar))));
+  height: calc(100% - var(--aruni-content-top, var(--content-top, var(--geometry-main-toolbar))));
   border: 0;
   z-index: 1;
 }
-body[data-onboarding="true"] #souluChromiumContent { visibility: hidden; }
+body[data-onboarding="true"] #aruniChromiumContent { visibility: hidden; }
 .window-drag-strip, .compact-drag-space { -webkit-app-region: drag; }
 button, input, a { -webkit-app-region: no-drag; }
-#sonectSettingsSurface {
+#aruniSettingsSurface {
   position: fixed;
   inset: 0 0 auto;
   margin: 0 auto;
@@ -41,33 +41,33 @@ button, input, a { -webkit-app-region: no-drag; }
   max-height: 100dvh;
   overflow: hidden;
 }
-#sonectSettingsSurface iframe { width: 100%; height: 100%; border: 0; }
+#aruniSettingsSurface iframe { width: 100%; height: 100%; border: 0; }
 
-/* Sonect: CEF parity for the Settings overlay: frosted backdrop (CEF HostBackdropBrush) and the shell shadow
+/* Aruni: Settings overlay frosted backdrop and the shell shadow
    that the iframe, sized to the shell, would otherwise clip. */
-#sonectSettingsSurface {
+#aruniSettingsSurface {
   overflow: visible;
   border-radius: 0 0 14px 14px;
   box-shadow: 0 16px 40px rgba(17, 21, 28, .22), 0 3px 12px rgba(17, 21, 28, .125);
 }
-#sonectSettingsSurface iframe { border-radius: 0 0 14px 14px; }
-#sonectSettingsSurface::backdrop {
+#aruniSettingsSurface iframe { border-radius: 0 0 14px 14px; }
+#aruniSettingsSurface::backdrop {
   background: light-dark(rgba(250, 250, 252, .38), rgba(20, 21, 25, .38));
   backdrop-filter: blur(24px) saturate(1.1);
 }
 
-/* Sonect: Settings reveal is a compositor-only fade/slide (settings-surface.js). */
-#sonectSettingsSurface { will-change: opacity, transform; }
-#sonectSettingsSurface.sonect-pending,
-#sonectSettingsSurface.sonect-pending::backdrop { opacity: 0; }
+/* Aruni: Settings reveal is a compositor-only fade/slide (settings-surface.js). */
+#aruniSettingsSurface { will-change: opacity, transform; }
+#aruniSettingsSurface.aruni-pending,
+#aruniSettingsSurface.aruni-pending::backdrop { opacity: 0; }
 
-/* Sonect: first-open prewarm (settings-surface.js). Rendered at an imperceptible opacity, inert, no input. */
-#sonectSettingsSurface.sonect-prewarm:not([open]) { display: block; opacity: .002 !important; pointer-events: none; }
-.sonect-prewarm-layer { opacity: .002 !important; pointer-events: none !important; }
-.sonect-prewarm-backdrop {
+/* Aruni: first-open prewarm (settings-surface.js). Rendered at an imperceptible opacity, inert, no input. */
+#aruniSettingsSurface.aruni-prewarm:not([open]) { display: block; opacity: .002 !important; pointer-events: none; }
+.aruni-prewarm-layer { opacity: .002 !important; pointer-events: none !important; }
+.aruni-prewarm-backdrop {
   position: fixed; inset: 0; z-index: 2147483646; pointer-events: none; opacity: .002;
   background: light-dark(rgba(250, 250, 252, .38), rgba(20, 21, 25, .38));
   backdrop-filter: blur(24px) saturate(1.1);
 }
-.sonect-prewarm-overview{pointer-events:none!important}
-.bookmarks-menu.sonect-prewarm-menu{width:var(--sonect-bookmarks-panel-width)!important;opacity:.002!important;pointer-events:none!important}
+.aruni-prewarm-overview{pointer-events:none!important}
+.bookmarks-menu.aruni-prewarm-menu{width:var(--aruni-bookmarks-panel-width)!important;opacity:.002!important;pointer-events:none!important}

@@ -6,7 +6,7 @@ import {browserProxyFactory} from '/browser.mojom-webui.js';
 import {TrackedElementManager} from 'chrome://resources/js/tracked_element/tracked_element_manager.js';
 
 const region = new ContentRegionElement();
-region.id = 'souluChromiumContent';
+region.id = 'aruniChromiumContent';
 document.body.append(region);
 const attached = new Set();
 const update = state => {
@@ -24,16 +24,16 @@ const update = state => {
     }
   }
 };
-window.souluChromiumOnState(update);
+window.aruniChromiumOnState(update);
 window.browserShell.getState().then(update).catch(console.error);
 
 const callback = browserProxyFactory.getInstance().callbackRouter;
-callback.setFocusToLocationBar.addListener(() => window.__sonectEmit?.('focusAddress', true));
+callback.setFocusToLocationBar.addListener(() => window.__aruniEmit?.('focusAddress', true));
 document.addEventListener('keydown', event => {
   if (!event.defaultPrevented && event.ctrlKey && !event.altKey &&
       !event.shiftKey && event.key.toLowerCase() === 'f') {
     event.preventDefault();
-    window.__sonectEmit?.('requestFind');
+    window.__aruniEmit?.('requestFind');
   }
 });
 let fullscreenRevision = 0;
@@ -41,15 +41,15 @@ callback.onFullscreenModeChanged.addListener(fullscreen => {
   const revision = ++fullscreenRevision;
   document.body.dataset.fullscreen = String(fullscreen);
   window.browserShell.getState().then(state => {
-    if (revision === fullscreenRevision) window.souluChromiumState(state);
+    if (revision === fullscreenRevision) window.aruniChromiumState(state);
   }).catch(console.error);
 });
-// Native Chromium permission and menu anchors must track original Soulu controls.
+// Native Chromium permission and menu anchors must track original Aruni controls.
 const tracker = TrackedElementManager.getInstance();
 for (const [selector, name] of [
   ['#classicPageMenu', 'kLocationIconElementId'],
   ['#backButton', 'kToolbarBackButtonElementId'],
-  ['#souluChromiumContent', 'kContentsContainerViewElementId'],
+  ['#aruniChromiumContent', 'kContentsContainerViewElementId'],
 ]) {
   const element = document.querySelector(selector);
   if (element) tracker.startTracking(element, name);

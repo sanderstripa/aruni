@@ -1,7 +1,7 @@
 {
   "revision": 20261114,
-  "source": "ui/branding/sonect-master.png",
-  "source_sha256": "d93eb7c70d51e2df988dd31329c5baf82e380bd5d9bb52a17e535c570efbd93b",
+  "source": "ui/branding/aruni-master.png",
+  "source_sha256": "6fec8141e4da750faec5dd30d23a6c07dce1062952d3c3b0aaaec07d9bc60eac",
   "png_sha256": {
     "16": "00ee3342a9b732181473abc07e72cf4e5912a6e7a85505a6b8307c51e3b1d117",
     "20": "e72a8aaadfebe689ebb9c2c3756662bb76ef2364d7d9be6234a1ac16c92a73bb",
@@ -42,18 +42,18 @@
   "margin": "0px; full optical diameter at every resolution",
   "ico_sha256": "556ec0c08a5090835b5d84d3d3953eb91161a8c3b18ede3980e1fc532faa0e44",
   "aliases": [
-    "sonect-icon.png",
-    "sonect-icon-new.png",
+    "aruni-icon.png",
+    "aruni-icon-new.png",
     "browser-icon.png",
-    "sonect-icon.ico",
-    "sonect-app-icon.ico",
-    "sonect-installer-icon.ico",
-    "sonect-shortcut-icon.ico",
+    "aruni-icon.ico",
+    "aruni-app-icon.ico",
+    "aruni-installer-icon.ico",
+    "aruni-shortcut-icon.ico",
     "browser-icon.ico",
     "browser-app-icon.ico",
-    "sonect-app-1.160.24.ico",
-    "sonect-app-1.160.29.ico",
-    "sonect-app-1.160.31.ico",
-    "sonect-app-1.160.32.ico"
+    "aruni-app-1.160.24.ico",
+    "aruni-app-1.160.29.ico",
+    "aruni-app-1.160.31.ico",
+    "aruni-app-1.160.32.ico"
   ]
 }

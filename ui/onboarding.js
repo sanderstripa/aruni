@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $=id=>document.getElementById(id);
-  const request=(action,payload=null)=>new Promise((resolve,reject)=>window.cefQuery({request:JSON.stringify({action,payload}),persistent:false,onSuccess:v=>resolve(v?JSON.parse(v):null),onFailure:(_,m)=>reject(Error(m))}));
+  const request=(action,payload=null)=>new Promise((resolve,reject)=>window.aruniQuery({request:JSON.stringify({action,payload}),persistent:false,onSuccess:v=>resolve(v?JSON.parse(v):null),onFailure:(_,m)=>reject(Error(m))}));
   const invoke=(action,payload)=>request('onboarding.'+action,payload);
   let flow={},sources=[],busy=false,vpnDraft='',activeProfileId='';
   // Import 3.0: the import step is inline. Nothing is chosen until the user clicks a source.
@@ -19,7 +19,7 @@
   async function run(fn){if(busy)return;busy=true;document.querySelector('main').setAttribute('aria-busy','true');disable();try{await fn();}catch(e){report(e);}finally{busy=false;document.querySelector('main').setAttribute('aria-busy','false');disable();}}
   function disable(){document.querySelectorAll('button,input').forEach(n=>{n.disabled=(busy&&n.dataset.keep!=='true')||n.dataset.unavailable==='true';});}
   const persist=async patch=>{flow=await invoke('progress',{...patch,step:patch.step||flow.step||1});};
-  const parseVpn=()=>window.sonectParseVpnKey(vpnDraft);
+  const parseVpn=()=>window.aruniParseVpnKey(vpnDraft);
   const go=async step=>{await persist({step});render();$('title').focus();};
   function button(text,fn,kind=''){const n=el('button',text,kind);n.type='button';n.onclick=()=>run(fn);return n;}
   function note(text){$('controls').append(el('p',text,'note'));}
@@ -50,7 +50,7 @@
     const focused=clearMessage?null:document.activeElement?.getAttribute('aria-label');
     let step=flow.step||1;if(step===3)step=2;art(step);$('counter').textContent=`${displayStep(step)} из 5`;
     $('controls').replaceChildren();$('actions').replaceChildren();if(clearMessage)$('message').textContent='';
-    const titles=['Добро пожаловать в Sonect','Перенести данные','Что перенести?','Приватность и защита','Встроенный VPN','Всё готово — добро пожаловать в Sonect'];
+    const titles=['Добро пожаловать в Aruni','Перенести данные','Что перенести?','Приватность и защита','Встроенный VPN','Всё готово — добро пожаловать в Aruni'];
     const source=sources.find(s=>s.id===flow.source);
     const descriptions=['Спокойный браузер с чистым интерфейсом, вкладками, закладками и приватностью под твоим контролем.',importPhase==='running'?'Переносим данные. Это займёт немного времени.':importPhase==='done'?importSummaryText():sources.length?'Выбери браузер, из которого перенести данные. Ничего не переносится без твоего выбора.':'Браузеры для импорта не найдены. Можно перенести данные из файла.',`Выбери, какие данные импортировать из ${source?.browser||'выбранного браузера'}.`,'Базовые настройки, которые можно изменить позже.','Добавь ключ подключения сейчас или настрой позже.','Базовые параметры настроены. Остальное можно изменить в настройках в любой момент.'];
     $('title').textContent=titles[step-1];$('description').textContent=descriptions[step-1];
@@ -70,8 +70,8 @@
       controls.append(button('Проверить ключ',()=>{parseVpn();$('message').textContent='Формат ключа распознан. При добавлении его проверит VPN backend. Подключение не запускается.';},'link'));
       actions.append(button('Назад',()=>go(4)),button('Пропустить',()=>go(6)),button('Добавить',async()=>{const parsed=parseVpn();const result=await invoke('vpn',parsed);if(result?.ok===false)throw Error(result.error||'Ключ не сохранён');flow.vpnAdded=true;vpnDraft='';await go(6);},'primary'));
     }
-    if(step===6){summary();note('Если хочешь, можно сразу сделать Sonect браузером по умолчанию.');controls.lastChild.classList.add('divider');
-      actions.append(button('Сделать браузером по умолчанию',async()=>{const result=await invoke('default');if(!result.ok)throw Error('Не удалось открыть стандартные приложения Windows');$('message').textContent=result.message;}),button('Открыть Sonect',()=>finish(false),'primary'));
+    if(step===6){summary();note('Если хочешь, можно сразу сделать Aruni браузером по умолчанию.');controls.lastChild.classList.add('divider');
+      actions.append(button('Сделать браузером по умолчанию',async()=>{const result=await invoke('default');if(!result.ok)throw Error('Не удалось открыть стандартные приложения Windows');$('message').textContent=result.message;}),button('Открыть Aruni',()=>finish(false),'primary'));
     }
     disable();
     if(focused)for(const n of document.querySelectorAll('input'))if(n.getAttribute('aria-label')===focused)n.focus();
@@ -105,7 +105,7 @@
     try{importResult=await request('browser.import.run',payload);}catch(e){importResult={status:'error',categories:{},message:e.message};}
     finally{clearInterval(timer);}
     importPhase='done';
-    try{const rows=Object.values(importResult.categories||{});localStorage.setItem('sonect.lastImport',JSON.stringify({at:Date.now(),source:`${picked.browser} · ${picked.name}`,imported:rows.reduce((n,r)=>n+(r.imported||0),0),skipped:rows.reduce((n,r)=>n+(r.skipped||0),0),status:importResult.status}));}catch{}
+    try{const rows=Object.values(importResult.categories||{});localStorage.setItem('aruni.lastImport',JSON.stringify({at:Date.now(),source:`${picked.browser} · ${picked.name}`,imported:rows.reduce((n,r)=>n+(r.imported||0),0),skipped:rows.reduce((n,r)=>n+(r.skipped||0),0),status:importResult.status}));}catch{}
     render();
   }
   function importLine(controls,key,stateText,mark){
@@ -159,7 +159,7 @@
     actions.append(button('Назад',()=>go(1)),button('Пропустить',()=>go(4)),run);
   }
   function openImport(sourceHint){
-    return window.sonectBrowserImport.open({
+    return window.aruniBrowserImport.open({
       sourceHint,
       currentProfileOnly:true,
       api:{

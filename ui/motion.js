@@ -3,7 +3,7 @@
   // A hidden (occluded/minimised) document pauses animations, so code awaiting
   // Animation.finished would stall until the window is shown again. Jump any
   // finite animation to its end while hidden so state transitions complete.
-  if (!Element.prototype.animate.sonectHiddenGuard) {
+  if (!Element.prototype.animate.aruniHiddenGuard) {
     const finishNow = animation => {
       try { animation.finish(); } catch (_) { /* infinite animations stay as they are */ }
     };
@@ -13,7 +13,7 @@
       if (document.visibilityState === 'hidden') finishNow(animation);
       return animation;
     };
-    guarded.sonectHiddenGuard = true;
+    guarded.aruniHiddenGuard = true;
     Element.prototype.animate = guarded;
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') document.getAnimations().forEach(finishNow);
@@ -57,6 +57,6 @@
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', cancel);
   addEventListener('resize', cancel);
   addEventListener('pagehide', cancel);
-  window.sonectMotion = Object.freeze({tokens, transaction, cancel,
+  window.aruniMotion = Object.freeze({tokens, transaction, cancel,
     get reduced() { return preference.matches; }, get activeCount() { return active.size; }});
 })();

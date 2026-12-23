@@ -1,4 +1,4 @@
-"""Apply the Soulu source overlay to the exact pinned Chromium revision."""
+"""Apply the Aruni source overlay to the exact pinned Chromium revision."""
 import argparse
 import hashlib
 import json
@@ -23,7 +23,7 @@ def replace_once(text, before, after):
 def plan(source):
     expected = json.loads((HERE / "upstream-files.json").read_text())
     previous = {}
-    marker = source / "SOULU-SOURCE.json"
+    marker = source / "ARUNI-SOURCE.json"
     if marker.exists():
         previous = json.loads(marker.read_text())["files"]
         for name, sha in previous.items():
@@ -57,7 +57,7 @@ def plan(source):
         if p.is_file():
             assets[p.name] = p.read_bytes()
     index = assets["index.html"].decode()
-    index = replace_once(index, '<head>', '<head>\n  <base href="chrome://webui-browser/soulu/">\n'
+    index = replace_once(index, '<head>', '<head>\n  <base href="chrome://webui-browser/aruni/">\n'
         '  <script src="native-bridge.js"></script>\n'
         '  <link rel="stylesheet" href="host.css">')
     index = replace_once(index, '</body>',
@@ -70,8 +70,8 @@ def plan(source):
     assets["index.html"] = index.encode()
     settings = assets["settings.js"].decode()
     settings = replace_once(settings, "{id:'updates',ru:'Обновления',en:'Updates'",
-        "{id:'updates',ru:'О Sonect',en:'About Sonect'")
-    settings = replace_once(settings, "tags:'cef chromium версия version'", "tags:'chromium версия version'")
+        "{id:'updates',ru:'О Aruni',en:'About Aruni'")
+    settings = replace_once(settings, "tags:'chromium версия version'", "tags:'chromium версия version'")
     settings = replace_once(settings, "const host=el('div',undefined,'extensions-surface');host.id='extensionsSurface';n.append(host);",
         "const host=el('div',undefined,'extensions-surface');host.id='extensionsSurface';host.hidden=true;n.append(host);")
     settings = replace_once(settings, 'Режим разработчика» ниже', 'Режим разработчика» на странице установленных расширений')
@@ -83,13 +83,13 @@ def plan(source):
         "editDomain(blocking?u.hostname.toLowerCase().replace(/\\.$/,''):u.origin,blocking)")
     assets["settings.js"] = settings.encode()
     settings_html = replace_once(assets["settings.html"].decode(),
-        '<script src="cef-bridge.js"></script>',
-        '<script src="settings-host.js"></script><script src="cef-bridge.js"></script>')
+        '<script src="aruni-bridge.js"></script>',
+        '<script src="settings-host.js"></script><script src="aruni-bridge.js"></script>')
     assets["settings.html"] = settings_html.encode()
     settings_data = assets["settings-data.js"].decode()
     settings_data = replace_once(settings_data,
-        'async function importData(){await window.sonectBrowserImport.open();}',
-        "async function importData(){await ui.flush();await window.sonectBrowserImport.open();}")
+        'async function importData(){await window.aruniBrowserImport.open();}',
+        "async function importData(){await ui.flush();await window.aruniBrowserImport.open();}")
     settings_data = replace_once(settings_data, '  async function passwords(){',
         '''  async function refreshPasswords(ready){
     for(let attempt=0;attempt<30;attempt++){
@@ -145,26 +145,26 @@ def plan(source):
     history = replace_once(history, '<script src="history.js"></script>',
                            '<script type="module" src="history-native.js"></script>')
     assets["history.html"] = history.encode()
-    assets["history.js"] = replace_once(assets["history.js"].decode(), "window.cefQuery(",
-                                        "window.sonectHistoryRequest(").encode()
+    assets["history.js"] = replace_once(assets["history.js"].decode(), "window.aruniQuery(",
+                                        "window.aruniHistoryRequest(").encode()
     history_script = replace_once(assets["history.js"].decode(),
-        "Sonect пока не сохраняет автозаполнение форм. Сохранённые пароли не удаляются.",
+        "Aruni пока не сохраняет автозаполнение форм. Сохранённые пароли не удаляются.",
         "Сохранённые пароли и данные автозаполнения не удаляются.")
     assets["history.js"] = replace_once(history_script,
-        "Sonect does not yet store form autofill data. Saved passwords are preserved.",
+        "Aruni does not yet store form autofill data. Saved passwords are preserved.",
         "Saved passwords and autofill data are preserved.").encode()
     home = replace_once(assets["home.html"].decode(), "script-src 'self';",
                         "script-src 'self' chrome://resources;")
     home = replace_once(home, '<script defer src="home-i18n.js"></script>'
                              '<script defer src="home.js"></script>',
                              '<script type="module" src="home-native.js"></script>')
-    home = re.sub(r'(src|href)="([A-Za-z0-9][A-Za-z0-9_./-]*)"', r'\1="/soulu/\2"', home)
+    home = re.sub(r'(src|href)="([A-Za-z0-9][A-Za-z0-9_./-]*)"', r'\1="/aruni/\2"', home)
     assets["home.html"] = home.encode()
-    home_script = replace_once(assets["home.js"].decode(), "window.cefQuery(",
-                               "window.sonectHomeRequest(")
-    home_script = replace_once(home_script, "const source='providers/", "const source='/soulu/providers/")
+    home_script = replace_once(assets["home.js"].decode(), "window.aruniQuery(",
+                               "window.aruniHomeRequest(")
+    home_script = replace_once(home_script, "const source='providers/", "const source='/aruni/providers/")
     assets["home.js"] = home_script.encode()
-    bridge = assets["cef-bridge.js"].decode()
+    bridge = assets["aruni-bridge.js"].decode()
     start = bridge.index("    changeBookmark: async data => {")
     end = bridge.index("    toggleSidebar:", start)
     bridge = bridge[:start] + (
@@ -184,7 +184,7 @@ def plan(source):
     bridge = replace_once(bridge,
         'openSettingsWindow: section => invoke("browser.settings.openWindow",section||null),',
         'openSettingsWindow: section => {\n'
-        '      const open = window.sonectOpenSettingsSurface ?? window.parent.sonectOpenSettingsSurface;\n'
+        '      const open = window.aruniOpenSettingsSurface ?? window.parent.aruniOpenSettingsSurface;\n'
         '      return open ? Promise.resolve(open(section)) : invoke("browser.settings.openWindow",section||null);\n'
         '    },')
     bridge = replace_once(bridge,
@@ -219,7 +219,7 @@ def plan(source):
         '    startWindowTabDrag: (id,layout) => invoke("browser.tabDrag.begin",{id,layout}),\n'
         '    onTabDragMoved: callback => subscribe("tabDragMoved",callback),',
         '    detachTab: id => invoke("browser.detachTab", id),')
-    assets["cef-bridge.js"] = bridge.encode()
+    assets["aruni-bridge.js"] = bridge.encode()
     renderer = replace_once(assets["renderer.js"].decode(),
         'window.browserShell.toolbarMenu();',
         'window.browserShell.toolbarMenu(event.clientX,event.clientY);')
@@ -246,21 +246,21 @@ def plan(source):
     renderer = replace_once(renderer, 'window.browserShell.navigate(b.dataset.url);hideSuggestions(box);',
         'if(b.dataset.tabId)window.browserShell.switchTab(Number(b.dataset.tabId));'
         'else window.browserShell.navigate(b.dataset.url);hideSuggestions(box);')
-    renderer, home_checks = re.subn(r"(?:state\.page\?\.url|x\.url)==='soulu://home'",
-        lambda match: "state.page?.sonectHome" if match.group().startswith("state") else "x.sonectHome",
+    renderer, home_checks = re.subn(r"(?:state\.page\?\.url|x\.url)==='aruni://home'",
+        lambda match: "state.page?.aruniHome" if match.group().startswith("state") else "x.aruniHome",
         renderer)
     if home_checks != 7:
         raise ValueError("Unexpected Home address tests in renderer.js")
     assets["renderer.js"] = renderer.encode()
     navigation = assets["navigation.js"].decode().replace("\r\n", "\n")
     for before, after in (
-        ("if(gecko){sort='manual';await change({kind:'move',id,parentId:folder});return;}\n"
+        ("if(nativeBookmarks){sort='manual';await change({kind:'move',id,parentId:folder});return;}\n"
          "    await persist(rows.map(r=>r.id===id?{...r,parentId:folder,order:rows.length}:r));",
          "sort='manual';await change({kind:'move',id,parentId:folder});"),
-        ("if(gecko){\n      if(descendants(id)", "if(descendants(id)"),
-        ("return gecko?change({kind:'remove',id:row.id}):persist(rows.filter(r=>!ids.has(r.id)));",
+        ("if(nativeBookmarks){\n      if(descendants(id)", "if(descendants(id)"),
+        ("return nativeBookmarks?change({kind:'remove',id:row.id}):persist(rows.filter(r=>!ids.has(r.id)));",
          "return change({kind:'remove',id:row.id});"),
-        ("if(gecko){\n          if(Number(select.value)", "{\n          if(Number(select.value)"),
+        ("if(nativeBookmarks){\n          if(Number(select.value)", "{\n          if(Number(select.value)"),
         ("}else await persist(mark?rows.map(r=>r.id===mark.id?next:r):[...rows,next],profile);", "}"),
     ):
         navigation = replace_once(navigation, before, after)
@@ -283,7 +283,7 @@ def plan(source):
     for name, data in assets.items():
         if not re.fullmatch(r"[A-Za-z0-9_./-]+", name):
             raise ValueError(f"Unsafe resource path: {name}")
-        destination = resource_dir + "soulu/" + name
+        destination = resource_dir + "aruni/" + name
         if (source / destination).exists() and destination not in previous:
             raise ValueError(f"Refusing to replace untracked resource: {destination}")
         writes[destination] = data
@@ -292,18 +292,18 @@ def plan(source):
         'import("//ui/webui/resources/tools/build_webui.gni")\n'
         'import("//ui/webui/resources/tools/generate_grd.gni")')
     text = replace_once(text, 'build_webui("build") {',
-        'generate_grd("sonect_resources") {\n'
+        'generate_grd("aruni_resources") {\n'
         '  grd_prefix = "webui_browser"\n'
-        '  out_grd = "$target_gen_dir/sonect_resources.grdp"\n'
+        '  out_grd = "$target_gen_dir/aruni_resources.grdp"\n'
         '  input_files_base_dir = rebase_path(".", "//")\n'
         '  input_files = [\n' +
-        ''.join(f'    "soulu/{path}",\n' for path in sorted(assets)) +
+        ''.join(f'    "aruni/{path}",\n' for path in sorted(assets)) +
         '  ]\n}\n\n'
         'build_webui("build") {\n'
-        '  extra_grdp_deps = [ ":sonect_resources" ]\n'
-        '  extra_grdp_files = [ "$target_gen_dir/sonect_resources.grdp" ]')
+        '  extra_grdp_deps = [ ":aruni_resources" ]\n'
+        '  extra_grdp_files = [ "$target_gen_dir/aruni_resources.grdp" ]')
     writes[name] = text.encode()
-    # The Soulu shell adds ~200 files to the webui_browser resources .grd;
+    # The Aruni shell adds ~200 files to the webui_browser resources .grd;
     # upstream allocates only 80 include IDs for it (GRIT IdRangeOverflow).
     name = "tools/gritsettings/resource_ids.spec"
     writes[name] = replace_once(originals[name],
@@ -318,31 +318,33 @@ def plan(source):
         if path.suffix not in (".cc", ".h"):
             continue
         directory = native_dir
-        if path.name.startswith("sonect_adblock_"):
+        if path.name.startswith("aruni_adblock_"):
             directory = "chrome/browser/net/"
-        if path.name.startswith("sonect_history_"):
+        if path.name.startswith("aruni_history_"):
             directory = history_dir
-        if path.name.startswith("sonect_home_"):
+        if path.name.startswith("aruni_home_"):
             directory = home_dir
         writes[directory + path.name] = path.read_bytes()
     version = (HERE / "VERSION").read_text().strip()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
-        raise ValueError(f"Invalid Sonect version: {version!r}")
-    writes[native_dir + "sonect_version.h"] = (
-        '#ifndef CHROME_BROWSER_UI_WEBUI_BROWSER_SONECT_VERSION_H_\n'
-        '#define CHROME_BROWSER_UI_WEBUI_BROWSER_SONECT_VERSION_H_\n\n'
-        f'inline constexpr char kSonectVersion[] = "{version}";\n\n'
-        '#endif  // CHROME_BROWSER_UI_WEBUI_BROWSER_SONECT_VERSION_H_\n'
+        raise ValueError(f"Invalid Aruni version: {version!r}")
+    writes[native_dir + "aruni_version.h"] = (
+        '#ifndef CHROME_BROWSER_UI_WEBUI_BROWSER_ARUNI_VERSION_H_\n'
+        '#define CHROME_BROWSER_UI_WEBUI_BROWSER_ARUNI_VERSION_H_\n\n'
+        f'inline constexpr char kAruniVersion[] = "{version}";\n\n'
+        '#endif  // CHROME_BROWSER_UI_WEBUI_BROWSER_ARUNI_VERSION_H_\n'
     ).encode()
     name = "chrome/browser/profiles/profile_impl.cc"
     writes[name] = replace_once(originals[name],
         "  if (GetPrefs()->GetBoolean(prefs::kHomePageIsNewTabPage))",
         """#if BUILDFLAG(IS_WIN)
-  // Both the native Home command and the Sonect toolbar use the saved mode.
+  // Both the native Home command and the Aruni toolbar use the saved mode.
   const auto* profile_prefs = GetPrefs();
   if (!profile_prefs->IsManagedPreference(prefs::kHomePage) &&
       !profile_prefs->IsManagedPreference(prefs::kHomePageIsNewTabPage)) {
-    const auto& settings = profile_prefs->GetDict("soulu.settings");
+    const auto& settings = profile_prefs->GetDict("aruni.settings").empty()
+        ? profile_prefs->GetDict("soulu.settings")
+        : profile_prefs->GetDict("aruni.settings");
     const auto* mode = settings.FindString("homeMode");
     if (mode && *mode == "blank") {
       return GURL("about:blank");
@@ -364,15 +366,15 @@ def plan(source):
   if (GetPrefs()->GetBoolean(prefs::kHomePageIsNewTabPage))""").encode()
     name = native_dir + "BUILD.gn"
     text = replace_once(originals[name], 'source_set("impl") {\n  sources = [',
-        'source_set("impl") {\n  sources = [\n    "sonect_permission_prompt.cc",\n    "sonect_permission_prompt.h",\n'
-        '    "sonect_version.h",\n    "soulu_message_handler.cc",\n    "soulu_message_handler.h",')
+        'source_set("impl") {\n  sources = [\n    "aruni_permission_prompt.cc",\n    "aruni_permission_prompt.h",\n'
+        '    "aruni_version.h",\n    "aruni_message_handler.cc",\n    "aruni_message_handler.h",')
     text = replace_once(text, '  if (is_mac) {\n    sources += [ "webui_browser_window_mac.mm" ]\n  }',
         '  if (is_win) {\n'
         '    sources += [\n'
-        '      "sonect_menu_win.cc",\n      "sonect_menu_win.h",\n'
-        '      "sonect_video_network.cc",\n      "sonect_video_network.h",\n'
-        '      "sonect_vpn_controls_win.cc",\n      "sonect_vpn_controls_win.h",\n'
-        '      "sonect_vpn_host_win.cc",\n      "sonect_vpn_host_win.h",\n'
+        '      "aruni_menu_win.cc",\n      "aruni_menu_win.h",\n'
+        '      "aruni_video_network.cc",\n      "aruni_video_network.h",\n'
+        '      "aruni_vpn_controls_win.cc",\n      "aruni_vpn_controls_win.h",\n'
+        '      "aruni_vpn_host_win.cc",\n      "aruni_vpn_host_win.h",\n'
         '    ]\n    libs = [ "dwmapi.lib", "oleacc.lib", "shcore.lib" ]\n  }\n\n'
         '  if (is_mac) {\n    sources += [ "webui_browser_window_mac.mm" ]\n  }')
     text = replace_once(text, '    "//chrome/browser/app_mode",',
@@ -422,12 +424,12 @@ def plan(source):
     writes[name] = text.encode()
     name = native_dir + "webui_browser_ui.cc"
     text = replace_once(originals[name], '#include <array>',
-        '#include <array>\n#include "chrome/browser/ui/webui_browser/soulu_message_handler.h"')
+        '#include <array>\n#include "chrome/browser/ui/webui_browser/aruni_message_handler.h"')
     text = replace_once(text, '  browser_ = webui_browser_window->browser();',
         '  browser_ = webui_browser_window->browser();\n'
-        '  web_ui->AddMessageHandler(std::make_unique<SouluMessageHandler>(browser_));')
+        '  web_ui->AddMessageHandler(std::make_unique<AruniMessageHandler>(browser_));')
     text = replace_once(text, '                              IDR_WEBUI_BROWSER_WEBUI_BROWSER_HTML);',
-        '                              IDR_WEBUI_BROWSER_SOULU_INDEX_HTML);')
+        '                              IDR_WEBUI_BROWSER_ARUNI_INDEX_HTML);')
     text = replace_once(text, '  source->AddResourcePaths(kTabStripApiResources);',
         '  source->AddFrameAncestor(GURL("chrome://webui-browser/"));\n'
         '  source->AddResourcePaths(kTabStripApiResources);')
@@ -503,19 +505,19 @@ def plan(source):
     name = "chrome/common/chrome_features.cc"
     net_build = "chrome/browser/net/BUILD.gn"
     net_sources = replace_once(originals[net_build], '    "proxy_config_monitor.h",',
-        '    "proxy_config_monitor.h",\n    "sonect_adblock_win.h",')
+        '    "proxy_config_monitor.h",\n    "aruni_adblock_win.h",')
     net_sources = replace_once(net_sources, 'source_set("impl") {\n  sources = [',
-        'source_set("impl") {\n  sources = []\n  if (is_win) {\n    sources += [ "sonect_adblock_win.cc" ]\n  }\n  sources += [')
+        'source_set("impl") {\n  sources = []\n  if (is_win) {\n    sources += [ "aruni_adblock_win.cc" ]\n  }\n  sources += [')
     writes[net_build] = net_sources.encode()
     client = "chrome/browser/chrome_content_browser_client.cc"
     client_text = replace_once(originals[client], '#include "chrome/browser/net/profile_network_context_service.h"',
-        '#if defined(_WIN32)\n#include "chrome/browser/net/sonect_adblock_win.h"\n#endif\n'
+        '#if defined(_WIN32)\n#include "chrome/browser/net/aruni_adblock_win.h"\n#endif\n'
         '#include "chrome/browser/net/profile_network_context_service.h"')
     client_text = replace_once(client_text, '    bool is_for_network_service) {\n#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)',
         '    bool is_for_network_service) {\n#if BUILDFLAG(IS_WIN)\n'
         '  if (type == URLLoaderFactoryType::kDocumentSubResource && browser_context &&\n'
         '      isolation_info.top_frame_origin()) {\n'
-        '    sonect::AddAdblockFactory(*Profile::FromBrowserContext(browser_context),\n'
+        '    aruni::AddAdblockFactory(*Profile::FromBrowserContext(browser_context),\n'
         '                              *isolation_info.top_frame_origin(), factory_builder);\n'
         '  }\n#endif\n#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)')
     client_text = replace_once(client_text, '#include "chrome/browser/net/profile_network_context_service.h"',
@@ -523,12 +525,12 @@ def plan(source):
     client_text = replace_once(client_text,
         'ChromeContentBrowserClient::CreateBrowserMainParts(bool is_integration_test) {\n',
         'ChromeContentBrowserClient::CreateBrowserMainParts(bool is_integration_test) {\n'
-        '  // Sonect: the WebUI browser frame embeds the tab surface. With the default\n'
+        '  // Aruni: the WebUI browser frame embeds the tab surface. With the default\n'
         '  // 4-frame surface sync deadline every tab-area resize (sidebar, panels,\n'
         '  // adaptive tab row) stalls the whole window for ~67 ms. One frame is enough.\n'
-        '  base::CommandLine* sonect_command_line = base::CommandLine::ForCurrentProcess();\n'
-        '  if (!sonect_command_line->HasSwitch(::switches::kDeadlineToSynchronizeSurfaces)) {\n'
-        '    sonect_command_line->AppendSwitchASCII(::switches::kDeadlineToSynchronizeSurfaces, "1");\n'
+        '  base::CommandLine* aruni_command_line = base::CommandLine::ForCurrentProcess();\n'
+        '  if (!aruni_command_line->HasSwitch(::switches::kDeadlineToSynchronizeSurfaces)) {\n'
+        '    aruni_command_line->AppendSwitchASCII(::switches::kDeadlineToSynchronizeSurfaces, "1");\n'
         '  }\n')
     writes[client] = client_text.encode()
     writes[name] = replace_once(originals[name],
@@ -538,13 +540,16 @@ def plan(source):
     old = '*result = result->Append(install_static::GetChromeInstallSubDirectory());'
     if originals[name].count(old) != 2:
         raise ValueError("Expected both local and roaming product roots")
-    writes[name] = originals[name].replace(old, '*result = result->Append(L"Sonect");').encode()
+    writes[name] = originals[name].replace(old, '*result = result->Append(L"Aruni");').encode()
     name = "chrome/browser/prefs/browser_prefs.cc"
     text = replace_once(originals[name],
         '  TRACE_EVENT0("browser", "chrome::RegisterProfilePrefs");',
         '  TRACE_EVENT0("browser", "chrome::RegisterProfilePrefs");\n'
+        '  registry->RegisterDictionaryPref("aruni.settings");\n'
         '  registry->RegisterDictionaryPref("soulu.settings");\n'
+        '  registry->RegisterStringPref("aruni.vpn.settings", "");\n'
         '  registry->RegisterStringPref("sonect.vpn.settings", "");\n'
+        '  registry->RegisterStringPref("aruni.video.settings", "");\n'
         '  registry->RegisterStringPref("sonect.video.settings", "");')
     writes[name] = text.encode()
     name = "chrome/app/theme/chromium/BRANDING"
@@ -552,7 +557,7 @@ def plan(source):
     for key in ("PRODUCT_FULLNAME", "PRODUCT_SHORTNAME", "PRODUCT_INSTALLER_FULLNAME",
                 "PRODUCT_INSTALLER_SHORTNAME"):
         old = "Chromium Installer" if "INSTALLER" in key else "Chromium"
-        new = "Sonect Installer" if "INSTALLER" in key else "Sonect"
+        new = "Aruni Installer" if "INSTALLER" in key else "Aruni"
         branding = replace_once(branding, f"{key}={old}\n", f"{key}={new}\n")
     writes[name] = branding.encode()
     name = "chrome/app/chrome_version.rc.version"
@@ -561,12 +566,12 @@ def plan(source):
     metadata = replace_once(metadata, 'VALUE "ProductVersion", "@MAJOR@.@MINOR@.@BUILD@.@PATCH@"',
         f'VALUE "ProductVersion", "{version} Preview"')
     writes[name] = metadata.encode()
-    writes["chrome/app/theme/chromium/win/chromium.ico"] = (ROOT / "ui/sonect-app-icon.ico").read_bytes()
+    writes["chrome/app/theme/chromium/win/chromium.ico"] = (ROOT / "ui/aruni-app-icon.ico").read_bytes()
     name = history_dir + "BUILD.gn"
     android_history = '  if (is_android) {\n    sources += [ "history_ui_platform_handlers_android.cc" ]'
     text = replace_once(originals[name], android_history,
         '  if (is_win) {\n'
-        '    sources += [ "sonect_history_handler.cc", "sonect_history_handler.h" ]\n'
+        '    sources += [ "aruni_history_handler.cc", "aruni_history_handler.h" ]\n'
         '    deps += [\n'
         '      "//chrome/browser/browsing_data:constants",\n'
         '      "//chrome/browser/resources/webui_browser:resources",\n'
@@ -578,7 +583,7 @@ def plan(source):
     text = replace_once(originals[name], '#include "chrome/grit/history_resources_map.h"',
         '#include "chrome/grit/history_resources_map.h"\n\n'
         '#if BUILDFLAG(IS_WIN)\n'
-        '#include "chrome/browser/ui/webui/history/sonect_history_handler.h"\n'
+        '#include "chrome/browser/ui/webui/history/aruni_history_handler.h"\n'
         '#include "chrome/common/pref_names.h"\n'
         '#include "chrome/grit/webui_browser_resources.h"\n'
         '#include "components/history/core/common/pref_names.h"\n'
@@ -589,8 +594,8 @@ def plan(source):
         "history.js", "typography.css", "typography.js",
     )
     history_resources = "".join(
-        f'  data_source->AddResourcePath("soulu/{path}",\n'
-        f'      IDR_WEBUI_BROWSER_SOULU_{re.sub(r"[^A-Z0-9]", "_", path.upper())});\n'
+        f'  data_source->AddResourcePath("aruni/{path}",\n'
+        f'      IDR_WEBUI_BROWSER_ARUNI_{re.sub(r"[^A-Z0-9]", "_", path.upper())});\n'
         for path in history_assets
     )
     text = replace_once(text, '  history::InitializePlatformHandlers(web_ui, data_source);',
@@ -598,19 +603,21 @@ def plan(source):
         '#if BUILDFLAG(IS_WIN)\n' + history_resources +
         '  data_source->UseStringsJs();\n'
         '  const auto* profile_prefs = profile->GetPrefs();\n'
-        '  const auto& sonect = profile_prefs->GetDict("soulu.settings");\n'
-        '  const auto* language = sonect.FindString("language");\n'
-        '  const auto* theme = sonect.FindString("theme");\n'
-        '  data_source->AddString("sonectHistoryLanguage", language ? *language : "ru");\n'
-        '  data_source->AddString("sonectHistoryTheme", theme ? *theme : "system");\n'
-        '  data_source->AddString("sonectHistoryProfileName", profile_prefs->GetString(prefs::kProfileName));\n'
-        '  data_source->AddBoolean("sonectHistoryIncognito", profile->IsOffTheRecord());\n'
-        '  data_source->AddBoolean("sonectHistoryGroupDays", sonect.FindBool("historyGroupDays").value_or(true));\n'
-        '  const auto* filter = sonect.FindString("historyDefaultFilter");\n'
-        '  data_source->AddString("sonectHistoryDefaultFilter", filter ? *filter : "all");\n'
-        '  data_source->AddBoolean("sonectHistorySaveHistory",\n'
+        '  const auto& aruni = profile_prefs->GetDict("aruni.settings").empty()\n'
+        '      ? profile_prefs->GetDict("soulu.settings")\n'
+        '      : profile_prefs->GetDict("aruni.settings");\n'
+        '  const auto* language = aruni.FindString("language");\n'
+        '  const auto* theme = aruni.FindString("theme");\n'
+        '  data_source->AddString("aruniHistoryLanguage", language ? *language : "ru");\n'
+        '  data_source->AddString("aruniHistoryTheme", theme ? *theme : "system");\n'
+        '  data_source->AddString("aruniHistoryProfileName", profile_prefs->GetString(prefs::kProfileName));\n'
+        '  data_source->AddBoolean("aruniHistoryIncognito", profile->IsOffTheRecord());\n'
+        '  data_source->AddBoolean("aruniHistoryGroupDays", aruni.FindBool("historyGroupDays").value_or(true));\n'
+        '  const auto* filter = aruni.FindString("historyDefaultFilter");\n'
+        '  data_source->AddString("aruniHistoryDefaultFilter", filter ? *filter : "all");\n'
+        '  data_source->AddBoolean("aruniHistorySaveHistory",\n'
         '                         !profile_prefs->GetBoolean(prefs::kSavingBrowserHistoryDisabled));\n'
-        '  web_ui->AddMessageHandler(CreateSonectHistoryHandler());\n'
+        '  web_ui->AddMessageHandler(CreateAruniHistoryHandler());\n'
         '#endif')
     writes[name] = text.encode()
     name = "chrome/browser/net/proxy_config_monitor.h"
@@ -620,12 +627,12 @@ def plan(source):
         '#include "net/proxy_resolution/proxy_config_with_annotation.h"')
     text = replace_once(text, "  void FlushForTesting();", """  void FlushForTesting();
 
-  // Session-only proxy override for Sonect browser profiles. Local-state
+  // Session-only proxy override for Aruni browser profiles. Local-state
   // network contexts and profiles with managed proxy preferences are unaffected.
-  static void SetSonectProxyConfig(std::optional<net::ProxyConfigWithAnnotation> config);""")
+  static void SetAruniProxyConfig(std::optional<net::ProxyConfigWithAnnotation> config);""")
     text = replace_once(text, " private:\n  // net::ProxyConfigService::Observer implementation:",
-        " private:\n  const net::ProxyConfigWithAnnotation* GetSonectProxyConfig() const;\n"
-        "  raw_ptr<PrefService> sonect_profile_prefs_ = nullptr;\n\n"
+        " private:\n  const net::ProxyConfigWithAnnotation* GetAruniProxyConfig() const;\n"
+        "  raw_ptr<PrefService> aruni_profile_prefs_ = nullptr;\n\n"
         "  // net::ProxyConfigService::Observer implementation:")
     writes[name] = text.encode()
     name = "chrome/browser/net/proxy_config_monitor.cc"
@@ -636,56 +643,56 @@ def plan(source):
     text = replace_once(text, "using content::BrowserThread;", """using content::BrowserThread;
 
 namespace {
-struct SonectProxyState {
+struct AruniProxyState {
   std::optional<net::ProxyConfigWithAnnotation> config;
   std::set<raw_ptr<ProxyConfigMonitor>> profile_monitors;
 };
 
-SonectProxyState& GetSonectProxyState() {
-  static base::NoDestructor<SonectProxyState> state;
+AruniProxyState& GetAruniProxyState() {
+  static base::NoDestructor<AruniProxyState> state;
   return *state;
 }
 }  // namespace
 
-const net::ProxyConfigWithAnnotation* ProxyConfigMonitor::GetSonectProxyConfig() const {
-  if (!sonect_profile_prefs_ ||
-      sonect_profile_prefs_->IsManagedPreference(proxy_config::prefs::kProxy) ||
-      sonect_profile_prefs_->IsManagedPreference(proxy_config::prefs::kProxyOverrideRules)) {
+const net::ProxyConfigWithAnnotation* ProxyConfigMonitor::GetAruniProxyConfig() const {
+  if (!aruni_profile_prefs_ ||
+      aruni_profile_prefs_->IsManagedPreference(proxy_config::prefs::kProxy) ||
+      aruni_profile_prefs_->IsManagedPreference(proxy_config::prefs::kProxyOverrideRules)) {
     return nullptr;
   }
-  const auto& config = GetSonectProxyState().config;
+  const auto& config = GetAruniProxyState().config;
   return config ? &*config : nullptr;
 }
 
-void ProxyConfigMonitor::SetSonectProxyConfig(
+void ProxyConfigMonitor::SetAruniProxyConfig(
     std::optional<net::ProxyConfigWithAnnotation> config) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  auto& state = GetSonectProxyState();
+  auto& state = GetAruniProxyState();
   state.config = std::move(config);
   for (const auto& monitor : state.profile_monitors) {
     net::ProxyConfigWithAnnotation native_config;
     auto availability = monitor->proxy_config_service_->GetLatestProxyConfig(&native_config);
-    if (availability != net::ProxyConfigService::CONFIG_PENDING || monitor->GetSonectProxyConfig()) {
+    if (availability != net::ProxyConfigService::CONFIG_PENDING || monitor->GetAruniProxyConfig()) {
       monitor->OnProxyConfigChanged(native_config, availability);
     }
   }
 }""")
     profile_check = "  CHECK(profile, base::NotFatalUntil::M161);"
     text = replace_once(text, profile_check, profile_check + "\n"
-        "  sonect_profile_prefs_ = profile->GetPrefs();\n"
-        "  GetSonectProxyState().profile_monitors.insert(this);")
+        "  aruni_profile_prefs_ = profile->GetPrefs();\n"
+        "  GetAruniProxyState().profile_monitors.insert(this);")
     text = replace_once(text, "  proxy_config_service_->RemoveObserver(this);",
-        "  if (sonect_profile_prefs_) GetSonectProxyState().profile_monitors.erase(this);\n"
+        "  if (aruni_profile_prefs_) GetAruniProxyState().profile_monitors.erase(this);\n"
         "  proxy_config_service_->RemoveObserver(this);")
     proxy_config = ("#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)\n\n"
                     "  net::ProxyConfigWithAnnotation proxy_config;")
     text = replace_once(text, proxy_config,
         "#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)\n\n"
-        "  if (const auto* override_config = GetSonectProxyConfig()) {\n"
+        "  if (const auto* override_config = GetAruniProxyConfig()) {\n"
         "    network_context_params->initial_proxy_config = *override_config;\n    return;\n  }\n\n"
         "  net::ProxyConfigWithAnnotation proxy_config;")
     text = replace_once(text, "  for (const auto& proxy_config_client : proxy_config_client_set_) {",
-        "  const auto* override_config = GetSonectProxyConfig();\n"
+        "  const auto* override_config = GetAruniProxyConfig();\n"
         "  for (const auto& proxy_config_client : proxy_config_client_set_) {\n"
         "    if (override_config) {\n"
         "      proxy_config_client->OnProxyConfigUpdated(*override_config);\n"
@@ -695,7 +702,7 @@ void ProxyConfigMonitor::SetSonectProxyConfig(
     home_impl = 'source_set("impl") {\n  sources = [ "new_tab_page_ui.cc" ]'
     text = replace_once(originals[name], home_impl, home_impl +
         '\n  if (is_win) {\n'
-        '    sources += [ "sonect_home_handler.cc", "sonect_home_handler.h" ]\n'
+        '    sources += [ "aruni_home_handler.cc", "aruni_home_handler.h" ]\n'
         '  }')
     home_deps = '    "//chrome/browser/resources/new_tab_shared:resources",'
     text = replace_once(text, home_deps, home_deps +
@@ -712,18 +719,18 @@ void ProxyConfigMonitor::SetSonectProxyConfig(
     text = replace_once(originals[name], '#include "chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.h"',
         '#include "chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.h"\n\n'
         '#if defined(_WIN32)\n'
-        '#include "chrome/browser/ui/webui/new_tab_page/sonect_home_handler.h"\n'
+        '#include "chrome/browser/ui/webui/new_tab_page/aruni_home_handler.h"\n'
         '#include "chrome/grit/webui_browser_resources.h"\n'
         '#include "content/public/browser/web_ui_message_handler.h"\n'
         '#endif')
     home_assets = (
         "geometry.css", "home-i18n.js", "home-native.js", "home.css", "home.html", "home.js",
-        "providers/google.png", "providers/perplexity.ico", "select-control.css", "select-control.js", "sonect-home.png",
+        "providers/google.png", "providers/perplexity.ico", "select-control.css", "select-control.js", "aruni-home.png",
         "typography.css", "typography.js",
     )
     home_resources = "".join(
-        f'  source->AddResourcePath("soulu/{path}",\n'
-        f'      IDR_WEBUI_BROWSER_SOULU_{re.sub(r"[^A-Z0-9]", "_", path.upper())});\n'
+        f'  source->AddResourcePath("aruni/{path}",\n'
+        f'      IDR_WEBUI_BROWSER_ARUNI_{re.sub(r"[^A-Z0-9]", "_", path.upper())});\n'
         for path in home_assets
     )
     ntp_source = ('  CreateAndAddNewTabPageUiHtmlSource(profile_,\n'
@@ -733,40 +740,40 @@ void ProxyConfigMonitor::SetSonectProxyConfig(
         '  auto* source = CreateAndAddNewTabPageUiHtmlSource(\n'
         '      profile_, handlers_->session_allows_drag_and_drop());\n'
         + home_resources +
-        '  source->SetDefaultResource(IDR_WEBUI_BROWSER_SOULU_HOME_HTML);\n'
-        '  web_ui->AddMessageHandler(CreateSonectHomeHandler());\n'
+        '  source->SetDefaultResource(IDR_WEBUI_BROWSER_ARUNI_HOME_HTML);\n'
+        '  web_ui->AddMessageHandler(CreateAruniHomeHandler());\n'
         '#else\n' + ntp_source + '\n#endif')
     writes[name] = text.encode()
     # --- Oki 2026-12-05: launch fixes for the first native run ---
     # Privileged shell keeps Trusted Types: tab templates go through the HTML
     # sanitizer, and only select-control.js may be loaded by script URL.
     renderer = assets["renderer.js"].decode()
-    renderer = replace_once(renderer, "document.createRange().createContextualFragment(", "sonectFragment(")
-    renderer = ("const sonectFragment=html=>{const box=document.createElement('div');"
+    renderer = replace_once(renderer, "document.createRange().createContextualFragment(", "aruniFragment(")
+    renderer = ("const aruniFragment=html=>{const box=document.createElement('div');"
                 "box.setHTML(html,{sanitizer:{}});const fragment=document.createDocumentFragment();"
                 "fragment.append(...box.childNodes);return fragment;};\n" + renderer)
     typography = replace_once(assets["typography.js"].decode(),
         "script.src=new URL('select-control.js',document.currentScript.src).href;",
-        "script.src=(window.sonectScriptPolicy??=trustedTypes.createPolicy('sonect-script',{createScriptURL:u=>{"
+        "script.src=(window.aruniScriptPolicy??=trustedTypes.createPolicy('aruni-script',{createScriptURL:u=>{"
         "const x=new URL(u);if(x.origin!==location.origin||!x.pathname.endsWith('/select-control.js'))"
         "throw new TypeError('Blocked script URL');return x.href;}}))"
         ".createScriptURL(new URL('select-control.js',document.currentScript.src).href);")
     for written in list(writes):
-        if written.endswith("/soulu/renderer.js"):
+        if written.endswith("/aruni/renderer.js"):
             writes[written] = renderer.encode()
-        if written.endswith("/soulu/typography.js"):
+        if written.endswith("/aruni/typography.js"):
             writes[written] = typography.encode()
     name = native_dir + "webui_browser_ui.cc"
     text = replace_once(writes[name].decode(), '#include <array>',
         '#include <array>\n#include "base/strings/strcat.h"')
     text = replace_once(text, '  source->AddLocalizedStrings(kStrings);\n',
         '  source->AddLocalizedStrings(kStrings);\n'
-        '  // Sonect onboarding/settings surfaces are same-origin frames.\n'
+        '  // Aruni onboarding/settings surfaces are same-origin frames.\n'
         '  source->OverrideContentSecurityPolicy(\n'
         '      network::mojom::CSPDirectiveName::ChildSrc, "child-src \'self\';");\n'
         '  source->OverrideContentSecurityPolicy(\n'
         '      network::mojom::CSPDirectiveName::TrustedTypes,\n'
-        '      base::StrCat({webui::kDefaultTrustedTypesPolicies, " sonect-script;"}));\n')
+        '      base::StrCat({webui::kDefaultTrustedTypesPolicies, " aruni-script;"}));\n')
     # Oki 2026-12-06 (crash dump 8608ec95, 02:30:45): chrome://webui-browser
     # loaded outside the shell WebContents (a shell reload routed through
     # OpenURLFromTab into a tab, or an extension opening the URL) dereferenced
@@ -781,8 +788,8 @@ void ProxyConfigMonitor::SetSonectProxyConfig(
     writes[name] = text.encode()
     name = home_dir + "new_tab_page_ui.cc"
     writes[name] = replace_once(writes[name].decode(), '" composebox-input;"',
-        '" composebox-input sonect-script;"').encode()
-    # Sonect draws its own caption (CEF parity): frameless window on Windows,
+        '" composebox-input aruni-script;"').encode()
+    # Aruni draws its own caption: frameless window on Windows,
     # resize edges handled by the client view.
     name = native_dir + "webui_browser_window.cc"
     writes[name] = replace_once(originals[name],
@@ -805,13 +812,13 @@ void ProxyConfigMonitor::SetSonectProxyConfig(
         '#else\n'
         '  // Other platforms such as Windows do hit testing (WM_NCHITTEST) before\n').encode()
     # Site permission requests (camera, microphone, location, notifications)
-    # use the Sonect shell prompt in Webium windows, as in the CEF version:
+    # use the Aruni shell prompt in Webium windows:
     # Webium has no location bar, so Chromium's bubble/chip never appears.
     name = "chrome/browser/ui/views/permissions/permission_prompt_factory.cc"
     text = replace_once(originals[name],
         '#include "chrome/browser/ui/webui/webui_embedding_context.h"\n',
         '#include "chrome/browser/ui/webui/webui_embedding_context.h"\n'
-        '#include "chrome/browser/ui/webui_browser/sonect_permission_prompt.h"\n')
+        '#include "chrome/browser/ui/webui_browser/aruni_permission_prompt.h"\n')
     text = replace_once(text,
         'std::unique_ptr<permissions::PermissionPrompt> CreatePermissionPrompt(\n'
         '    content::WebContents* web_contents,\n'
@@ -819,7 +826,7 @@ void ProxyConfigMonitor::SetSonectProxyConfig(
         'std::unique_ptr<permissions::PermissionPrompt> CreatePermissionPrompt(\n'
         '    content::WebContents* web_contents,\n'
         '    permissions::PermissionPrompt::Delegate* delegate) {\n'
-        '  if (auto prompt = sonect::MaybeCreatePermissionPrompt(\n'
+        '  if (auto prompt = aruni::MaybeCreatePermissionPrompt(\n'
         '          GetBrowser(web_contents), web_contents, delegate)) {\n'
         '    return prompt;\n'
         '  }\n')
@@ -847,28 +854,28 @@ void ProxyConfigMonitor::SetSonectProxyConfig(
         '  }\n'
         '#endif\n').replace('#include "ui/base/hit_test.h"',
         '#include "build/build_config.h"\n#include "ui/base/hit_test.h"', 1).encode()
-    # --- Oki 2026-12-05 r3: CEF parity + branding polish ---
-    # OS window title is just "Sonect", like the CEF build.
+    # --- Oki 2026-12-05 r3: branding polish ---
+    # OS window title is just "Aruni".
     name = native_dir + "webui_browser_window.cc"
     writes[name] = replace_once(writes[name].decode(),
         '  return WindowMetadataController::From(browser_window_->browser())\n'
         '      ->GetWindowTitleForCurrentTab(true /* include_app_name */);\n',
-        '  // Sonect (CEF parity): the OS window title is only the product name.\n'
-        '  return u"Sonect";\n').encode()
-    # Sonect has its own onboarding; never show Chromium's sign-in intro.
+        '  // Aruni: the OS window title is only the product name.\n'
+        '  return u"Aruni";\n').encode()
+    # Aruni has its own onboarding; never show Chromium's sign-in intro.
     name = "chrome/browser/ui/startup/first_run_service.cc"
     text = replace_once(originals[name], '#include "base/no_destructor.h"\n',
         '#include "base/no_destructor.h"\n#include "build/build_config.h"\n')
     text = replace_once(text, 'bool IsFirstRunEligibleProcess() {\n',
         'bool IsFirstRunEligibleProcess() {\n'
         '#if BUILDFLAG(IS_WIN)\n'
-        '  // Sonect ships its own onboarding instead of the Chromium sign-in intro.\n'
+        '  // Aruni ships its own onboarding instead of the Chromium sign-in intro.\n'
         '  return false;\n'
         '#else\n')
     writes[name] = replace_once(text, '      switches::kNoFirstRun);\n}\n',
         '      switches::kNoFirstRun);\n#endif\n}\n').encode()
-    # Product logo (tab icon of internal pages, About, dialogs) is the Sonect icon.
-    icon = lambda size: (ROOT / f"ui/branding/sonect-{size}.png").read_bytes()
+    # Product logo (tab icon of internal pages, About, dialogs) is the Aruni icon.
+    icon = lambda size: (ROOT / f"ui/branding/aruni-{size}.png").read_bytes()
     theme = "chrome/app/theme/"
     for target, size in (
         ("default_100_percent/chromium/product_logo_16.png", 16),
@@ -886,12 +893,12 @@ void ProxyConfigMonitor::SetSonectProxyConfig(
            + base64.b64encode(icon(256)).decode() + '"/></svg>\n').encode()
     writes[theme + "chromium/product_logo.svg"] = svg
     writes[theme + "chromium/product_logo_animation.svg"] = svg
-    _sonect_fixes_1089(writes, originals)
-    _sonect_branding(source, originals, writes)
+    _aruni_fixes_1089(writes, originals)
+    _aruni_branding(source, originals, writes)
     return writes
 
 
-def _sonect_fixes_1089(writes, originals):
+def _aruni_fixes_1089(writes, originals):
     """Oki 2026-12-09, fixes-1.0.89 (Sander's list items 1 and 6)."""
     native_dir = "chrome/browser/ui/webui_browser/"
     # 1. Window size/position: Webium never named its placement pref and the
@@ -912,11 +919,11 @@ def _sonect_fixes_1089(writes, originals):
     text = replace_once(text,
         '  widget_->SetNativeWindowProperty(kWebUIBrowserWindowKey, this);\n',
         '  widget_->SetNativeWindowProperty(kWebUIBrowserWindowKey, this);\n'
-        '  // Sonect: placement prefs live in the profile, as for BrowserView.\n'
+        '  // Aruni: placement prefs live in the profile, as for BrowserView.\n'
         '  widget_->SetNativeWindowProperty(Profile::kProfileKey,\n'
         '                                   browser_->GetProfile());\n')
     writes[name] = text.encode()
-    # 10. Chromium's "Omnibox Everywhere" (tray icon "Search with Sonect",
+    # 10. Chromium's "Omnibox Everywhere" (tray icon "Search with Aruni",
     # global hotkey, Start-menu shortcut and Run-at-startup entry) is enabled
     # in non-official builds only by the field-trial testing config. Drop that
     # one study so the feature keeps its upstream DISABLED default.
@@ -929,38 +936,38 @@ def _sonect_fixes_1089(writes, originals):
         raise ValueError("Unexpected OmniboxEverywhere field trial layout")
     writes[name] = (text[:start] + text[end:]).encode()
     # Chromium's own startup prompts (default-browser modal, then the pin and
-    # PDF infobars chained after it) are not Sonect UI. Settings keeps the
+    # PDF infobars chained after it) are not Aruni UI. Settings keeps the
     # explicit "Default browser" action.
     name = "chrome/browser/ui/startup/infobar_utils.cc"
     writes[name] = replace_once(originals[name],
         '  if (is_first_run == chrome::startup::IsFirstRun::kNo) {\n',
-        '  // Sonect: no Chromium default-browser/pin/PDF prompts at startup.\n'
+        '  // Aruni: no Chromium default-browser/pin/PDF prompts at startup.\n'
         '  if (is_first_run == chrome::startup::IsFirstRun::kNo &&\n'
-        '      startup_command_line.HasSwitch("sonect-chromium-startup-prompts")) {\n').encode()
+        '      startup_command_line.HasSwitch("aruni-chromium-startup-prompts")) {\n').encode()
     # 6. Local translation: the Bergamot worker is a blob: URL (Trusted Types
     # and worker-src) and compiles WebAssembly (script-src), all blocked by the
     # WebUI header CSP. Allow exactly that worker URL and wasm, nothing else.
     name = native_dir + "webui_browser_ui.cc"
-    text = replace_once(writes[name].decode(), '" sonect-script;"}));\n',
-        '" sonect-script sonect-worker;"}));\n'
+    text = replace_once(writes[name].decode(), '" aruni-script;"}));\n',
+        '" aruni-script aruni-worker;"}));\n'
         '  source->OverrideContentSecurityPolicy(\n'
         '      network::mojom::CSPDirectiveName::ScriptSrc,\n'
         '      "script-src chrome://resources chrome://webui-test \'self\' \'wasm-unsafe-eval\';");\n'
         '  source->OverrideContentSecurityPolicy(\n'
         '      network::mojom::CSPDirectiveName::WorkerSrc, "worker-src \'self\' blob:;");\n')
     writes[name] = text.encode()
-    runtime = [n for n in writes if n.endswith("/soulu/third_party/bergamot-runtime.js")]
+    runtime = [n for n in writes if n.endswith("/aruni/third_party/bergamot-runtime.js")]
     if len(runtime) != 1:
         raise ValueError("Bergamot runtime asset not found")
     writes[runtime[0]] = replace_once(writes[runtime[0]].decode(),
         'const worker = new Worker(workerURL);',
-        "const worker = new Worker((self.sonectWorkerPolicy??=trustedTypes.createPolicy('sonect-worker',"
+        "const worker = new Worker((self.aruniWorkerPolicy??=trustedTypes.createPolicy('aruni-worker',"
         "{createScriptURL:u=>{if(u!==workerURL)throw new TypeError('Blocked worker URL');return u;}}))"
         ".createScriptURL(workerURL));").encode()
 
 
-def _sonect_branding(source, originals, writes):
-    """Rebrand Chromium's product strings to Sonect, replace "Chrome Web Store"
+def _aruni_branding(source, originals, writes):
+    """Rebrand Chromium's product strings to Aruni, replace "Chrome Web Store"
     with a neutral "Web Store", and carry every translation over to the new
     message fingerprints (grit ids are hashes of the English text)."""
     import sys, tempfile
@@ -1014,7 +1021,7 @@ def _sonect_branding(source, originals, writes):
             if "Chromium Authors" in body:
                 return m.group(0)  # Keep the upstream copyright attribution.
             if product:
-                body = body.replace("Chromium", "Sonect")
+                body = body.replace("Chromium", "Aruni")
             return m.group(1) + body.replace("Chrome Web Store", "Web Store") + m.group(3)
         new = {f: message.sub(rebrand, text) for f, text in old.items()}
         old_ids, new_ids = tree_ids(grd, old), tree_ids(grd, new)
@@ -1042,7 +1049,7 @@ def _sonect_branding(source, originals, writes):
                 seen.add(remap[m.group(1)])
                 text = m.group(2)
                 if product:
-                    text = text.replace("Chromium", "Sonect")
+                    text = text.replace("Chromium", "Aruni")
                 text = text.replace("Chrome Web Store", "Web Store")
                 if lang == "ru":
                     text = ru_store.sub(r"\1", text)
@@ -1074,7 +1081,7 @@ def prepare(source, check=False):
             if destination.is_file() and destination.read_bytes() == data:
                 continue
             destination.write_bytes(data)
-        (source / "SOULU-SOURCE.json").write_text(json.dumps(report, indent=2) + "\n")
+        (source / "ARUNI-SOURCE.json").write_text(json.dumps(report, indent=2) + "\n")
     return report
 
 

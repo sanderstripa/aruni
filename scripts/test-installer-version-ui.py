@@ -14,7 +14,7 @@ import time
 import urllib.request
 import winreg
 
-spec = importlib.util.spec_from_file_location('storage', Path(__file__).with_name('test-cef-storage.py'))
+spec = importlib.util.spec_from_file_location('storage', Path(__file__).with_name('test-aruni-storage.py'))
 s = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(s)
 
@@ -42,16 +42,13 @@ def debug_policy(exe, arguments):
 exe = Path(sys.argv[1]).resolve()
 output = Path(sys.argv[2]).resolve()
 output.parent.mkdir(parents=True, exist_ok=True)
-header = (Path(__file__).resolve().parents[1] / 'cef/soulu/app_version.h').read_text()
-versions = re.findall(r'kSouluVersion\s*=\s*"([^"]+)"', header)
-assert len(versions) == 1
-expected = versions[0]
+expected = (Path(__file__).resolve().parents[1] / 'chromium/VERSION').read_text().strip()
 with socket.socket() as listener:
     listener.bind(('127.0.0.1', 0))
     port = listener.getsockname()[1]
 arguments = f'--remote-debugging-port={port} --remote-allow-origins=*'
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-with tempfile.TemporaryDirectory(prefix='soulu-installer-version-') as temporary, debug_policy(exe, arguments):
+with tempfile.TemporaryDirectory(prefix='aruni-installer-version-') as temporary, debug_policy(exe, arguments):
     env = dict(os.environ, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=arguments, WEBVIEW2_USER_DATA_FOLDER=temporary)
     process = subprocess.Popen([str(exe)], env=env)
     ws = None

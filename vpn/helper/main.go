@@ -9,7 +9,7 @@ var running *exec.Cmd
 var finished chan struct{}
 var activeID,configFile string
 var profiles=map[string]string{}
-func rootDir()string{return filepath.Join(os.Getenv("LOCALAPPDATA"),"Sonect","VPN")}
+func rootDir()string{return filepath.Join(os.Getenv("LOCALAPPDATA"),"Aruni","VPN")}
 var packageBase string
 func packageDir()string{if packageBase!=""{return packageBase};exe,_:=os.Executable();return filepath.Dir(exe)}
 func readMessage(r io.Reader)(object,error){var n uint32;var v object;if e:=binary.Read(r,binary.LittleEndian,&n);e!=nil{return v,e};if n==0||n>1048576{return v,errors.New("invalid native message length")};b:=make([]byte,n);if _,e:=io.ReadFull(r,b);e!=nil{return v,e};return v,json.Unmarshal(b,&v)}

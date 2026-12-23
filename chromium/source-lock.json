@@ -8,7 +8,7 @@
     "url": "https://chromium.googlesource.com/chromium/tools/depot_tools.git",
     "revision": "816da11f80777dcf8c10bdaa84df18450dcba12a"
   },
-  "reference_soulu": "b3e808dc13e672393d07d76d81b5cb3f7bed2806",
+  "reference_aruni": "b3e808dc13e672393d07d76d81b5cb3f7bed2806",
   "windows_toolchain": {
     "visual_studio_major": 18,
     "sdk_version": "10.0.28000.0",

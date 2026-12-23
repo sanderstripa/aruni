@@ -32,7 +32,7 @@
     controls(value);
   }
 
-  // Sonect: per-frame values are scoped to the toolbar subtree and the content
+  // Aruni: per-frame values are scoped to the toolbar subtree and the content
   // region. Writing them on <body> restyled and re-laid out the entire shell on
   // every animation frame (measured 45-60ms frames in the second-row motion).
   function step(value) {
@@ -82,7 +82,7 @@
     }
 
     // Commit the end state once, then interpolate only the scoped copies.
-    const node = document.querySelector('#souluChromiumContent');
+    const node = document.querySelector('#aruniChromiumContent');
     for (const name of scoped) toolbar.style.removeProperty(name);
     node?.style.removeProperty('top');
     body.style.setProperty('--adaptive-progress', String(next));
@@ -106,5 +106,5 @@
     frame = requestAnimationFrame(tick);
   }
 
-  window.sonectAdaptiveToolbar = {sync};
+  window.aruniAdaptiveToolbar = {sync};
 })();

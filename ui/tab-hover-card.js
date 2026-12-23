@@ -1,4 +1,4 @@
-// Sonect: hover preview of an inactive tab. Native side feeds the same ThumbnailTabHelper image that
+// Aruni: hover preview of an inactive tab. Native side feeds the same ThumbnailTabHelper image that
 // Chromium's built-in tab hover card (TabHoverCardImages) uses; Webium has no Views tab strip, so this
 // small card is the WebUI counterpart. Active tabs keep the normal text tooltip.
 (()=>{
@@ -9,7 +9,7 @@
     const tab=tabOf(node);
     return !!tab&&!!bridge()?.tabPreview&&!tab.classList.contains('active')&&tab.getAttribute('aria-selected')!=='true';
   };
-  window.sonectTabHoverCard={handles};
+  window.aruniTabHoverCard={handles};
   const card=document.createElement('div');
   card.id='tabHoverCard';card.className='tab-hover-card';card.hidden=true;card.setAttribute('role','presentation');
   const frame=document.createElement('div'),image=document.createElement('img'),title=document.createElement('strong'),host=document.createElement('small');

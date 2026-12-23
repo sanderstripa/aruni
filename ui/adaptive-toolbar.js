@@ -33,6 +33,6 @@
     const expanded = state.tabs.length > 1;
     apply(state.adaptiveToolbar?.active ? state.adaptiveToolbar : {expanded,progress:expanded?1:0,height:expanded?88:68});
   }
-  window.sonectAdaptiveToolbar = {sync};
+  window.aruniAdaptiveToolbar = {sync};
   window.browserShell.onAdaptiveGeometry?.(apply);
 })();

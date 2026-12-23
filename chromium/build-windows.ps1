@@ -12,7 +12,7 @@ function Invoke-Checked {
   & $Program @Arguments
   if ($LASTEXITCODE -ne 0) { throw "$Program exited with $LASTEXITCODE" }
 }
-if (!(Test-Path "$repo/.git")) { throw 'Use a git checkout of Soulu' }
+if (!(Test-Path "$repo/.git")) { throw 'Use a git checkout of Aruni' }
 $branch = (& git -C $repo branch --show-current).Trim()
 if ($branch -cnotin @('chromium-native', 'chromium-preview')) {
   throw 'Build only the chromium-native or chromium-preview branch'
@@ -72,18 +72,18 @@ Invoke-Checked python @("$PSScriptRoot/prepare_source.py", '--chromium-src', $sr
 if ($PrepareOnly) { Write-Host 'Source prepared only; browser not built.'; return }
 Push-Location $src
 try {
-  $out = Join-Path $src 'out/Soulu'
+  $out = Join-Path $src 'out/Aruni'
   New-Item -ItemType Directory -Force $out | Out-Null
   Copy-Item "$PSScriptRoot/args.gn" "$out/args.gn" -Force
-  Invoke-Checked gn.bat @('gen', 'out/Soulu')
-  Invoke-Checked autoninja.bat @('-C', 'out/Soulu', 'chrome', '-j', "$Jobs")
+  Invoke-Checked gn.bat @('gen', 'out/Aruni')
+  Invoke-Checked autoninja.bat @('-C', 'out/Aruni', 'chrome', '-j', "$Jobs")
   $version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'VERSION') -Raw).Trim()
   $result = [ordered]@{
-    product = 'Sonect'
+    product = 'Aruni'
     version = $version
     channel = 'Preview'
     chromium = $lock.chromium
-    soulu_commit = (& git -C $repo rev-parse HEAD).Trim()
+    aruni_commit = (& git -C $repo rev-parse HEAD).Trim()
     native_compilation = 'passed'
     runtime_acceptance = 'NOT RUN'
     mandatory_features_complete = $false

@@ -1,4 +1,4 @@
-name: Sonect Chromium source checks
+name: Aruni Chromium source checks
 on:
   push:
     branches: [main]
@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: sonect-chromium-main
+  group: aruni-chromium-main
   cancel-in-progress: false
 
 jobs:
@@ -30,15 +30,15 @@ jobs:
       - name: Measure the standard Windows builder
         if: always()
         env:
-          SOULU_RUNNER_CONFIG: ${{ vars.SOULU_CHROMIUM_RUNNER }}
+          ARUNI_RUNNER_CONFIG: ${{ vars.ARUNI_CHROMIUM_RUNNER }}
         shell: pwsh
         run: |
-          python chromium/check_builder.py --work-root C:\soulu-build --output chromium-environment.json --report-only
+          python chromium/check_builder.py --work-root C:\aruni-build --output chromium-environment.json --report-only
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           '### Chromium development status' >> $env:GITHUB_STEP_SUMMARY
           'These are source/transport checks. No browser compilation or runtime acceptance is implied.' >> $env:GITHUB_STEP_SUMMARY
-          if ([string]::IsNullOrWhiteSpace($env:SOULU_RUNNER_CONFIG)) {
-            'Full build skipped: configure SOULU_CHROMIUM_RUNNER with an available Windows build runner. See chromium/BUILDING.md.' >> $env:GITHUB_STEP_SUMMARY
+          if ([string]::IsNullOrWhiteSpace($env:ARUNI_RUNNER_CONFIG)) {
+            'Full build skipped: configure ARUNI_CHROMIUM_RUNNER with an available Windows build runner. See chromium/BUILDING.md.' >> $env:GITHUB_STEP_SUMMARY
           }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
@@ -54,8 +54,8 @@ jobs:
     needs: source-windows
     # No default label: never silently purchase a larger runner or queue on an
     # unknown self-hosted machine. Owner config selects an existing builder.
-    if: ${{ github.ref == 'refs/heads/main' && vars.SOULU_CHROMIUM_RUNNER != '' }}
-    runs-on: ${{ fromJSON(vars.SOULU_CHROMIUM_RUNNER || '["self-hosted","Windows","X64","soulu-chromium"]') }}
+    if: ${{ github.ref == 'refs/heads/main' && vars.ARUNI_CHROMIUM_RUNNER != '' }}
+    runs-on: ${{ fromJSON(vars.ARUNI_CHROMIUM_RUNNER || '["self-hosted","Windows","X64","aruni-chromium"]') }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -66,11 +66,11 @@ jobs:
         shell: pwsh
         run: |
           if ((git rev-parse HEAD).Trim() -cne $env:GITHUB_SHA) { throw 'Branch advanced; build the matching commit only' }
-      - name: Fetch locked source, apply Soulu, compile native chrome target
+      - name: Fetch locked source, apply Aruni, compile native chrome target
         shell: pwsh
         env:
-          SOULU_BUILD_ROOT: ${{ vars.SOULU_CHROMIUM_WORK_ROOT || 'C:\soulu-build' }}
-        run: ./chromium/build-windows.ps1 -WorkRoot $env:SOULU_BUILD_ROOT -Jobs 8
+          ARUNI_BUILD_ROOT: ${{ vars.ARUNI_CHROMIUM_WORK_ROOT || 'C:\aruni-build' }}
+        run: ./chromium/build-windows.ps1 -WorkRoot $env:ARUNI_BUILD_ROOT -Jobs 8
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

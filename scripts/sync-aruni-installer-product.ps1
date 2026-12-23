@@ -11,3 +11,10 @@ $config=Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
 $config.version=$version
 $config.chromiumDistribution=$chromium
 ($config | ConvertTo-Json -Depth 8) + "`n" | Set-Content -LiteralPath $configPath -Encoding utf8NoBOM
+$reviewPath=Join-Path $CoreRoot 'ui-review.cjs'
+if(Test-Path -LiteralPath $reviewPath){
+ $review=Get-Content -LiteralPath $reviewPath -Raw
+ $review=[regex]::Replace($review,'aruni:\{id:''aruni'',name:''Aruni'',version:''[^'']+''\}',"aruni:{id:'aruni',name:'Aruni',version:'$version'}")
+ $review=[regex]::Replace($review,'Версия \d+\.\d+\.\d+ Preview',"Версия $version Preview")
+ Set-Content -LiteralPath $reviewPath -Value $review -Encoding utf8NoBOM -NoNewline
+}

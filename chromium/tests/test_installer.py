@@ -24,6 +24,7 @@ class SharedInstallerWiring(unittest.TestCase):
         sync = (ROOT / "scripts/sync-aruni-installer-product.ps1").read_text(encoding="utf-8")
         self.assertIn("chromium/VERSION", sync)
         self.assertIn("chromium/source-lock.json", sync)
+        self.assertIn("ui-review.cjs", sync)
         fetch = (ROOT / "scripts/fetch-installer-core.ps1").read_text(encoding="utf-8")
         self.assertIn("sync-aruni-installer-product.ps1", fetch)
         build = (ROOT / "scripts/build-connect-installer.ps1").read_text(encoding="utf-8")

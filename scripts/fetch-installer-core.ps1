@@ -11,9 +11,11 @@ if(!(Test-Path (Join-Path $Destination '.git'))){
  if($LASTEXITCODE){throw 'Core remote setup failed'}
 }
 $current=git -C $Destination rev-parse HEAD 2>$null
-$productConfig=Join-Path $Destination (Join-Path $pin.path 'products/aruni.json')
-if(Test-Path -LiteralPath $productConfig){
- git -C $Destination checkout -- $pin.path/products/aruni.json 2>$null
+foreach($relative in @('products/aruni.json','ui-review.cjs')){
+ $stamped=Join-Path $Destination (Join-Path $pin.path $relative)
+ if(Test-Path -LiteralPath $stamped){
+  git -C $Destination checkout -- ($pin.path + '/' + $relative) 2>$null
+ }
 }
 if($current -ne $pin.commit){
  if(git -C $Destination status --porcelain --untracked-files=no){throw 'Shared core has local source changes'}

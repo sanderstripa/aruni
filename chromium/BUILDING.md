@@ -8,7 +8,7 @@ used.
 
 | Input | Immutable revision |
 | --- | --- |
-| Chromium 160.0.8195.20 | `898886e262c2e43ef3558ca73b7d988b67b82b51` |
+| Chromium 160.0.8195.45 | `c939902b6dafdbe4085a31c5703569f2efd56588` |
 | depot_tools | `816da11f80777dcf8c10bdaa84df18450dcba12a` |
 
 Chromium DEPS pins the dependency and tool downloads. depot_tools self-update

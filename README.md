@@ -16,7 +16,7 @@
 ## About
 
 Aruni is an experimental browser for Windows. It is built on **native Chromium**
-(currently 160.0.8195.20): the Aruni interface runs as a trusted WebUI surface
+(currently 160.0.8195.45): the Aruni interface runs as a trusted WebUI surface
 inside Chromium's own browser window, and a small native layer connects it to
 tabs, profiles, history, bookmarks, settings and Windows integration.
 

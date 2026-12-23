@@ -39,8 +39,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./scripts/test-installer-version.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          go test ./chromium/mcp/bridge
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location chromium/mcp/bridge
+          go test ./...
+          $goTest = $LASTEXITCODE
+          Pop-Location
+          if ($goTest -ne 0) { exit $goTest }
           [void][scriptblock]::Create((Get-Content chromium/build-windows.ps1 -Raw))
           [void][scriptblock]::Create((Get-Content chromium/build-installer.ps1 -Raw))
           [void][scriptblock]::Create((Get-Content scripts/build-connect-installer.ps1 -Raw))

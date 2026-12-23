@@ -367,7 +367,10 @@ def plan(source):
     name = native_dir + "BUILD.gn"
     text = replace_once(originals[name], 'source_set("impl") {\n  sources = [',
         'source_set("impl") {\n  sources = [\n    "aruni_permission_prompt.cc",\n    "aruni_permission_prompt.h",\n'
-        '    "aruni_version.h",\n    "aruni_message_handler.cc",\n    "aruni_message_handler.h",')
+        '    "aruni_version.h",\n    "aruni_message_handler.cc",\n    "aruni_message_handler.h",\n'
+        '    "aruni_mcp_policy.cc",\n    "aruni_mcp_policy.h",\n'
+        '    "aruni_mcp_host.cc",\n    "aruni_mcp_host.h",\n'
+        '    "aruni_mcp_server.cc",\n    "aruni_mcp_server.h",')
     text = replace_once(text, '  if (is_mac) {\n    sources += [ "webui_browser_window_mac.mm" ]\n  }',
         '  if (is_win) {\n'
         '    sources += [\n'
@@ -420,6 +423,7 @@ def plan(source):
         '    "//components/os_crypt/async/browser",\n    "//components/os_crypt/async/common",\n'
         '    "//components/prefs",\n    "//components/proxy_config",\n'
         '    "//components/url_formatter",\n    "//components/zoom",\n    "//net",\n'
+        '    "//components/viz/common",\n    "//components/browser_apis/tab_strip",\n'
         '    "//services/network/public/cpp",\n    "//skia",\n    "//ui/gfx/codec",\n    "//ui/native_theme",')
     writes[name] = text.encode()
     name = native_dir + "webui_browser_ui.cc"
@@ -550,8 +554,22 @@ def plan(source):
         '  registry->RegisterStringPref("aruni.vpn.settings", "");\n'
         '  registry->RegisterStringPref("sonect.vpn.settings", "");\n'
         '  registry->RegisterStringPref("aruni.video.settings", "");\n'
-        '  registry->RegisterStringPref("sonect.video.settings", "");')
+        '  registry->RegisterStringPref("sonect.video.settings", "");\n'
+        '  registry->RegisterBooleanPref("aruni.ai_profile", false);\n'
+        '  registry->RegisterBooleanPref("aruni.mcp.login_required", false);')
     writes[name] = text.encode()
+    name = "chrome/browser/prefs/browser_prefs.cc"
+    local_anchor = (
+        'RegisterLocalState(PrefRegistrySimple* registry) {\n'
+        '  // Call outs to individual subsystems that register Local State (browser-wide)\n'
+        '  // prefs en masse. See RegisterProfilePrefs for per-profile prefs. Please\n'
+        '  // keep this list alphabetized.\n'
+    )
+    writes[name] = replace_once(writes[name].decode(), local_anchor, local_anchor +
+        '  registry->RegisterBooleanPref("aruni.mcp.enabled", false);\n'
+        '  registry->RegisterIntegerPref("aruni.mcp.port", 17321);\n'
+        '  registry->RegisterStringPref("aruni.mcp.key_hash", "");\n'
+        '  registry->RegisterStringPref("aruni.mcp.ai_profile_path", "");\n').encode()
     name = "chrome/app/theme/chromium/BRANDING"
     branding = originals[name]
     for key in ("PRODUCT_FULLNAME", "PRODUCT_SHORTNAME", "PRODUCT_INSTALLER_FULLNAME",

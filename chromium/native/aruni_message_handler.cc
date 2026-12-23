@@ -70,6 +70,7 @@
 #include "chrome/browser/ui/thumbnails/thumbnail_tab_helper.h"
 #include "chrome/browser/ui/toolbar/toolbar_action_view_model.h"
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
+#include "chrome/browser/ui/webui_browser/aruni_mcp_host.h"
 #include "chrome/browser/ui/webui_browser/aruni_permission_prompt.h"
 #include "chrome/browser/ui/webui_browser/aruni_version.h"
 #include "content/public/browser/weak_document_ptr.h"
@@ -1569,6 +1570,8 @@ class AruniProfileWriter : public ProfileWriter {
 AruniMessageHandler::AruniMessageHandler(BrowserWindowInterface* browser)
     : browser_(browser) {
   CHECK(browser_);
+  aruni::EnsureMcpHostStarted();
+  aruni::RegisterAiWindow(browser_);
   browser_->GetTabStripModel()->AddObserver(this);
   if (!browser_->GetProfile()->IsOffTheRecord()) {
     auto* bookmarks = BookmarkModelFactory::GetForBrowserContext(browser_->GetProfile());
@@ -1592,6 +1595,7 @@ AruniMessageHandler::AruniMessageHandler(BrowserWindowInterface* browser)
       &AruniMessageHandler::ScheduleState, base::Unretained(this)));
 }
 AruniMessageHandler::~AruniMessageHandler() {
+  aruni::UnregisterAiWindow(browser_);
   CancelImportForShutdown();
   if (search_suggestions_) search_suggestions_->RemoveObserver(this);
   if (file_dialog_) file_dialog_->ListenerDestroyed();
@@ -1795,9 +1799,15 @@ base::DictValue AruniMessageHandler::Snapshot() const {
         continue;
       }
       const auto path = entry->GetPath();
+      const bool ai_profile =
+          (g_browser_process->local_state() &&
+           path.AsUTF8Unsafe() ==
+               g_browser_process->local_state()->GetString("aruni.mcp.ai_profile_path")) ||
+          aruni::IsAiProfile(g_browser_process->profile_manager()->GetProfileByPath(path));
       base::DictValue row;
       row.Set("id", path.BaseName().AsUTF8Unsafe());
-      row.Set("name", base::UTF16ToUTF8(entry->GetName()));
+      row.Set("name", ai_profile ? "AI-профиль" : base::UTF16ToUTF8(entry->GetName()));
+      row.Set("aiProfile", ai_profile);
       row.Set("active", path == active_path);
       profiles.Append(std::move(row));
     }
@@ -1806,6 +1816,10 @@ base::DictValue AruniMessageHandler::Snapshot() const {
   state.Set("activeProfileId", active_path.BaseName().AsUTF8Unsafe());
   state.Set("onboardingActive", IsFirstRunPending(*browser_->GetProfile()));
   state.Set("incognito", browser_->GetProfile()->IsOffTheRecord());
+  state.Set("aiProfile", aruni::IsAiProfile(browser_->GetProfile()));
+  state.Set("mcpLoginRequired", aruni::IsAiProfile(browser_->GetProfile()) &&
+                                   aruni::LoginRequiredBanner());
+  state.Set("mcpLoginUrl", aruni::LoginRequiredUrl());
   // These missing integrations are deliberately explicit in the native state.
   base::DictValue capabilities;
   capabilities.Set("vpn", BUILDFLAG(IS_WIN));
@@ -2820,6 +2834,32 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
   }
 #endif
   if (action == "browser.settings.get") { ok(base::Value(Settings())); return; }
+  if (action == "settings.mcp.get") {
+    ok(base::Value(aruni::McpSettingsSnapshot()));
+    return;
+  }
+  if (action == "settings.mcp.setEnabled") {
+    if (!payload.is_bool()) { fail("MCP enabled must be a boolean"); return; }
+    ok(base::Value(aruni::SetMcpEnabled(browser_->GetProfile(), payload.GetBool())));
+    return;
+  }
+  if (action == "settings.mcp.issueKey") {
+    ok(base::Value(aruni::IssueMcpKey(browser_->GetProfile())));
+    return;
+  }
+  if (action == "settings.mcp.revokeKey") {
+    ok(base::Value(aruni::RevokeMcpKey(browser_->GetProfile())));
+    return;
+  }
+  if (action == "settings.mcp.openAiProfile") {
+    ok(base::Value(aruni::OpenAiProfileWindow(browser_->GetProfile())));
+    return;
+  }
+  if (action == "browser.mcp.stop") {
+    aruni::StopMcpFromOwner(browser_->GetProfile());
+    ok();
+    return;
+  }
 #if BUILDFLAG(IS_WIN)
   if (action == "browser.adblock.status") {
     Reply(id, true, base::Value(aruni::AdblockStatus()));

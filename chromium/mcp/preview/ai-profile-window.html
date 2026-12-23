@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>AI profile window mockup</title>
+  <link rel="stylesheet" href="../../../ui/typography.css">
+  <link rel="stylesheet" href="../../../ui/geometry.css">
+  <link rel="stylesheet" href="../../../ui/styles.css">
+  <link rel="stylesheet" href="../../../ui/theme.css">
+  <link rel="stylesheet" href="../../../ui/ai-profile.css">
+  <script src="../../../ui/typography.js" defer></script>
+  <style>
+    html, body { height: 100%; }
+    .mock-label { position: fixed; z-index: 400; right: 12px; bottom: 12px; padding: 6px 10px; background: #111c; color: #fff; border-radius: 8px; font: 12px/16px system-ui; }
+    .fake-page { position: absolute; inset: 52px 0 0; display: grid; place-items: center; background: #f4f5f7; color: #333; }
+    body[data-theme=dark] .fake-page { background: #191a1d; color: #eee; }
+    body[data-ai-profile="true"] { outline: 4px solid var(--ai-frame); outline-offset: -4px; }
+    body[data-ai-profile="true"] .compact-toolbar { box-shadow: inset 0 -3px 0 var(--ai-frame); }
+  </style>
+</head>
+<body data-layout="compact" data-theme="light" data-ai-profile="true">
+  <header class="compact-toolbar browser-toolbar">
+    <div class="compact-toolbar-surface" data-toolbar-surface>
+      <span class="aruni-ai-badge">AI-профиль</span>
+      <div class="compact-center-cluster" style="flex:1;padding:0 12px">example.com</div>
+      <button class="aruni-ai-stop" type="button">Стоп</button>
+      <button class="compact-window-button" type="button">–</button>
+      <button class="compact-window-button window-close" type="button">×</button>
+    </div>
+  </header>
+  <div class="fake-page">Страница открыта во внешнем AI-профиле</div>
+  <div class="aruni-ai-banner" data-visible="false" role="status">
+    <strong>Войдите</strong>
+    <span>На этой странице нужно войти. Агент не может читать пароли.</span>
+    <button type="button">Войдите</button>
+  </div>
+  <div class="mock-label">MOCKUP · native window chrome</div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    document.body.dataset.theme = params.get('theme') || 'light';
+    const login = params.get('login') === '1';
+    document.querySelector('.aruni-ai-banner').dataset.visible = String(login);
+    if (params.get('lang') === 'en') {
+      document.documentElement.lang = 'en';
+      document.querySelector('.aruni-ai-badge').textContent = 'AI profile';
+      document.querySelector('.aruni-ai-stop').textContent = 'Stop';
+      document.querySelector('.fake-page').textContent = 'Page opened in the isolated AI profile';
+      document.querySelector('.aruni-ai-banner strong').textContent = 'Sign in';
+      document.querySelector('.aruni-ai-banner span').textContent = 'This page needs you to sign in. The agent cannot read passwords.';
+      document.querySelector('.aruni-ai-banner button').textContent = 'Sign in';
+    }
+  </script>
+</body>
+</html>

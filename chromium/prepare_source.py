@@ -617,7 +617,7 @@ def plan(source):
     metadata = replace_once(originals[name], ' PRODUCTVERSION @MAJOR@,@MINOR@,@BUILD@,@PATCH@',
         f' PRODUCTVERSION {version.replace(".", ",")},0')
     metadata = replace_once(metadata, 'VALUE "ProductVersion", "@MAJOR@.@MINOR@.@BUILD@.@PATCH@"',
-        f'VALUE "ProductVersion", "{version} Preview"')
+        f'VALUE "ProductVersion", "{version} Developer Preview"')
     writes[name] = metadata.encode()
     writes["chrome/app/theme/chromium/win/chromium.ico"] = (ROOT / "ui/aruni-app-icon.ico").read_bytes()
     name = history_dir + "BUILD.gn"

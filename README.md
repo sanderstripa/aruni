@@ -11,7 +11,7 @@
 
 ---
 
-**[Download Aruni 1.1.0 Preview for Windows x64](https://github.com/sanderstripa/sonect/releases/download/v1.1.0/Sonect-1.1.0-Preview-Release-x64.exe)** · [Release notes and checksums](https://github.com/sanderstripa/sonect/releases/tag/v1.1.0)
+**[Download Aruni 2.0.0 Developer Preview for Windows x64](https://github.com/sanderstripa/aruni/releases/download/v2.0.0/Aruni-2.0.0-Preview-Release-x64.exe)** · [Release notes and checksums](https://github.com/sanderstripa/aruni/releases/tag/v2.0.0)
 
 ## About
 
@@ -24,7 +24,7 @@ The idea: an interface that does not take up half of the screen, settings where
 you expect them, and a VPN that is part of the browser and does not change the
 Windows system proxy.
 
-Aruni is in the Preview stage and is actively evolving.
+Aruni is in the Developer Preview stage and is actively evolving.
 
 ## What it includes
 
@@ -44,7 +44,7 @@ Aruni is in the Preview stage and is actively evolving.
   more; see [BROWSER_IMPORT.md](BROWSER_IMPORT.md)).
 - **Offline voice search on Home.**
 
-This is a Preview. The VPN, the ad blocker and voice search have had only
+This is a Developer Preview. The VPN, the ad blocker and voice search have had only
 limited testing in the native Chromium build; see the known limitations in
 [chromium/README.md](chromium/README.md).
 
@@ -73,5 +73,5 @@ build and installer procedure.
 
 ---
 
-Aruni is under active development. Some Preview features may change as the
+Aruni is under active development. Some Developer Preview features may change as the
 project evolves.

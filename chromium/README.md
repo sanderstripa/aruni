@@ -6,8 +6,8 @@ Aruni: the Aruni interface is registered as a trusted WebUI surface in
 Chromium's own (Webium) browser window, and native handlers connect it to the
 browser.
 
-**Status:** Aruni 1.0.91 Preview is built from this overlay. It is a Preview;
-see "Known limitations" below.
+**Status:** Aruni 2.0.0 Developer Preview is built from this overlay. It is a
+Developer Preview; see "Known limitations" below.
 
 ## How it works
 

@@ -17,26 +17,39 @@ sys.path.insert(0, str(HERE))
 from prepare_source import prepare
 
 
+def download(url, timeout):
+    last_error = None
+    for attempt in range(6):
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as response:
+                return response.read()
+        except urllib.error.HTTPError as error:
+            last_error = error
+            if error.code not in {429, 500, 502, 503, 504} or attempt == 5:
+                raise
+            retry_after = error.headers.get("Retry-After") if error.headers else None
+            delay = int(retry_after) if retry_after and retry_after.isdigit() else 2 ** attempt
+            time.sleep(min(delay, 30))
+        except (urllib.error.URLError, TimeoutError) as error:
+            last_error = error
+            if attempt == 5:
+                raise
+            time.sleep(2 ** attempt)
+    raise last_error
+
+
 def fetch(path):
     lock = json.loads((HERE / "source-lock.json").read_text())
     revision = lock["chromium"]["revision"]
     url = f"https://chromium.googlesource.com/chromium/src/+/{revision}/{path}?format=TEXT"
-    for attempt in range(3):
-        try:
-            with urllib.request.urlopen(url, timeout=45) as response:
-                return path, base64.b64decode(response.read(), validate=True)
-        except (urllib.error.URLError, TimeoutError):
-            if attempt == 2:
-                raise
-            time.sleep(1 + attempt)
+    return path, base64.b64decode(download(url, 45), validate=True)
 
 
 def fetch_archive(src: Path, relative: str) -> None:
     lock = json.loads((HERE / "source-lock.json").read_text())
     revision = lock["chromium"]["revision"]
     url = f"https://chromium.googlesource.com/chromium/src/+archive/{revision}/{relative}.tar.gz"
-    with urllib.request.urlopen(url, timeout=120) as response:
-        archive = response.read()
+    archive = download(url, 120)
     target = src / relative
     target.mkdir(parents=True, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
@@ -47,7 +60,7 @@ def main():
     hashes = json.loads((HERE / "upstream-files.json").read_text())
     with tempfile.TemporaryDirectory() as directory:
         src = Path(directory)
-        with ThreadPoolExecutor(max_workers=6) as executor:
+        with ThreadPoolExecutor(max_workers=3) as executor:
             for name, data in executor.map(fetch, hashes):
                 if hashlib.sha256(data).hexdigest() != hashes[name]:
                     raise ValueError(f"Pinned upstream digest mismatch: {name}")

@@ -17,7 +17,7 @@ try{
  if($env:GITHUB_ACTIONS -eq 'true'){$env:CONNECT_INSTALLER_CI_TEST='1'}
  Push-Location $work
  try{
-  & $Go test -count=1 ./adapters/aruni ./products ./core
+  & $Go test -count=1 -v ./adapters/aruni ./products ./core
   if($LASTEXITCODE){throw 'Shared Aruni installer tests failed'}
  }finally{Pop-Location}
  if(!$SkipBuild){

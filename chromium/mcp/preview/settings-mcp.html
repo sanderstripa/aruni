@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>MCP settings preview</title>
+  <link rel="stylesheet" href="../../../ui/typography.css">
+  <link rel="stylesheet" href="../../../ui/settings.css">
+  <script src="../../../ui/typography.js" defer></script>
+  <style>
+    body { padding: 24px; }
+    .preview-shell { max-width: 920px; margin: auto; height: auto; max-height: none; }
+    .preview-shell .settings-content { overflow: visible; }
+    .mcp-panel { display: grid; gap: 14px; }
+    .mcp-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .mcp-endpoint, .mcp-snippet pre { display: block; padding: 10px 12px; background: var(--field); border: 1px solid var(--line); border-radius: 8px; overflow: auto; font: var(--type-settingsCaption); }
+    .mcp-snippet { display: grid; gap: 8px; }
+    .mcp-snippet-head { display: flex; justify-content: space-between; align-items: center; }
+    .mcp-key { font: var(--type-settingsCaption); color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main class="settings-shell preview-shell" data-view="section">
+    <header class="settings-header"><h1 id="title">MCP</h1></header>
+    <section class="settings-content">
+      <div class="section-heading"><h2 id="heading">MCP</h2></div>
+      <div class="card">
+        <h3 id="group">Подключение</h3>
+        <div class="row long mcp-panel" id="panel"></div>
+      </div>
+    </section>
+  </main>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const theme = params.get('theme') || 'light';
+    const lang = params.get('lang') || 'ru';
+    document.body.dataset.theme = theme;
+    document.documentElement.lang = lang;
+    const en = lang === 'en';
+    document.getElementById('title').textContent = 'MCP';
+    document.getElementById('heading').textContent = 'MCP';
+    document.getElementById('group').textContent = en ? 'Connection' : 'Подключение';
+    window.aruniSettings = {
+      el(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; },
+      t(ru, english) { return en ? english : ru; },
+      button(text, fn) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = fn; return b; },
+      invoke: async () => ({enabled: false, listening: false, endpoint: 'http://127.0.0.1:17321/mcp', protocol: '2026-07-28'}),
+      report() {},
+    };
+  </script>
+  <script src="../../../ui/settings-mcp.js"></script>
+  <script>
+    window.aruniMcpSettings.render(document.getElementById('panel'));
+  </script>
+</body>
+</html>

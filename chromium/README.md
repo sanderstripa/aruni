@@ -37,6 +37,8 @@ see "Known limitations" below.
 
 ```powershell
 python -m unittest discover -s chromium/tests -p "test_*.py" -v
+python chromium/tests/run_mcp_policy_test.py
+go test ./chromium/mcp/bridge
 node --test chromium/tests/native-bridge.test.cjs
 python chromium/tests/check_upstream.py
 python chromium/prepare_source.py --chromium-src <chromium\src> --check

@@ -18,10 +18,16 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22.2'
+          cache: false
       - name: Check transport and source overlay against pinned Chromium
         shell: pwsh
         run: |
           python -m unittest discover -s chromium/tests -p 'test_*.py' -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python chromium/tests/run_mcp_policy_test.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --test chromium/tests/native-bridge.test.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -32,6 +38,8 @@ jobs:
           python scripts/generate-typography.py --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./scripts/test-installer-version.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go test ./chromium/mcp/bridge
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [void][scriptblock]::Create((Get-Content chromium/build-windows.ps1 -Raw))
           [void][scriptblock]::Create((Get-Content chromium/build-installer.ps1 -Raw))

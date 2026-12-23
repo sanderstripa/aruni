@@ -28,6 +28,7 @@ body[data-host=overlay]{padding:0;background:transparent}body[data-host=overlay]
 .vpn-profile-editor{display:grid;gap:10px;margin-top:8px}.vpn-profile-editor h4{margin:0;font:var(--type-control)}
 @media(max-width:650px){.vpn-profile-row{align-items:flex-start;flex-wrap:wrap}.vpn-profile-row-actions{margin-left:28px}}
 
+.mcp-panel{display:grid;gap:14px;width:100%}.mcp-actions{display:flex;gap:8px;flex-wrap:wrap}.mcp-endpoint,.mcp-snippet pre{display:block;margin:0;padding:10px 12px;background:var(--field);border:1px solid var(--line);border-radius:8px;overflow:auto;white-space:pre-wrap;font:var(--type-settingsCaption)}.mcp-snippets{display:grid;gap:12px}.mcp-snippet{display:grid;gap:8px}.mcp-snippet-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.mcp-key{margin:0;color:var(--muted);font:var(--type-settingsCaption);overflow-wrap:anywhere}
 .extension-controls{display:flex;gap:8px;flex-wrap:wrap}.extensions-surface{width:100%;height:470px;min-height:300px;background:var(--surface);border-radius:12px;overflow:hidden}
 
 .extension-help{font:var(--type-settingsCaption);color:var(--muted)}.extension-help summary{cursor:pointer;padding:6px 0}.extension-help .note{margin:6px 0}

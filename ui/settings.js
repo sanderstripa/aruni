@@ -393,7 +393,7 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
       const logo=el('img');logo.src='aruni-icon-new.png';logo.width=76;logo.height=76;logo.alt='';
       h.classList.add('about-hero');
       h.replaceChildren(logo,el('h2','Aruni'));
-      if(state.update?.aruni)h.append(el('p',state.update.aruni+' Preview'));
+      if(state.update?.aruni)h.append(el('p',state.update.aruni+' Developer Preview'));
     }
     content.append(h);
     for(const g of s.groups){if(g.rows.some(r=>r.key==='checkUpdates')){

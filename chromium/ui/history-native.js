@@ -12,18 +12,18 @@ let activeQuery;
 let queryQueue = Promise.resolve();
 
 function state() {
-  const theme = loadTimeData.getString('sonectHistoryTheme');
+  const theme = loadTimeData.getString('aruniHistoryTheme');
   const dark = theme === 'dark' ||
       (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   return {
-    language: loadTimeData.getString('sonectHistoryLanguage'),
+    language: loadTimeData.getString('aruniHistoryLanguage'),
     resolvedTheme: dark ? 'dark' : 'light',
-    profileName: loadTimeData.getString('sonectHistoryProfileName'),
-    incognito: loadTimeData.getBoolean('sonectHistoryIncognito'),
-    groupDays: loadTimeData.getBoolean('sonectHistoryGroupDays'),
-    saveHistory: loadTimeData.getBoolean('sonectHistorySaveHistory'),
+    profileName: loadTimeData.getString('aruniHistoryProfileName'),
+    incognito: loadTimeData.getBoolean('aruniHistoryIncognito'),
+    groupDays: loadTimeData.getBoolean('aruniHistoryGroupDays'),
+    saveHistory: loadTimeData.getBoolean('aruniHistorySaveHistory'),
     openClear: new URLSearchParams(location.search).has('clear'),
-    filter: loadTimeData.getString('sonectHistoryDefaultFilter'),
+    filter: loadTimeData.getString('aruniHistoryDefaultFilter'),
   };
 }
 
@@ -83,11 +83,11 @@ async function dispatch(action, payload) {
       false, false, false, false]);
     return true;
   }
-  if (action === 'history.clear') return sendWithPromise('sonectClearBrowsingData', payload);
+  if (action === 'history.clear') return sendWithPromise('aruniClearBrowsingData', payload);
   throw new Error('Неизвестная команда истории');
 }
 
-window.sonectHistoryRequest = ({request, onSuccess, onFailure}) => {
+window.aruniHistoryRequest = ({request, onSuccess, onFailure}) => {
   Promise.resolve().then(() => {
     const {action, payload} = JSON.parse(request);
     return dispatch(action, payload);

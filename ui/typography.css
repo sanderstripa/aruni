@@ -49,5 +49,5 @@ html:not(.typography-ready) body{visibility:hidden}
 .overview-caption small,.reader-notice{font:var(--type-caption)}
 .site-heading strong{font:var(--type-heading3)}
 .reader-toolbar button{font:var(--type-compactControl)}
-.sonect-type-tooltip{position:fixed;z-index:2147483647;pointer-events:none;max-width:min(360px,calc(100vw - 16px));padding:7px 10px;border:1px solid var(--line,#ccd0d7);border-radius:8px;background:var(--surface,var(--panel,var(--solid,#fff)));color:var(--text,var(--fg,#242529));box-shadow:0 4px 16px #0002;overflow-wrap:anywhere;font:var(--type-caption)}
-.sonect-type-tooltip[hidden]{display:none}
+.aruni-type-tooltip{position:fixed;z-index:2147483647;pointer-events:none;max-width:min(360px,calc(100vw - 16px));padding:7px 10px;border:1px solid var(--line,#ccd0d7);border-radius:8px;background:var(--surface,var(--panel,var(--solid,#fff)));color:var(--text,var(--fg,#242529));box-shadow:0 4px 16px #0002;overflow-wrap:anywhere;font:var(--type-caption)}
+.aruni-type-tooltip[hidden]{display:none}

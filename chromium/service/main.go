@@ -118,7 +118,7 @@ func get(url string, timeout time.Duration) *http.Response {
 	}}
 	req, e := http.NewRequest(http.MethodGet, url, nil)
 	must(e)
-	req.Header.Set("User-Agent", "Sonect-Preview-Updater")
+	req.Header.Set("User-Agent", "Aruni-Preview-Updater")
 	// Release metadata and signed CDN redirects must be fresh.
 	req.Header.Set("Cache-Control", "no-cache")
 	r, e := client.Do(req)
@@ -149,7 +149,7 @@ func latest(current string) (string, asset) {
 	defer r.Body.Close()
 	var list []release
 	must(json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&list))
-	re := regexp.MustCompile("^Sonect-([0-9]+[.][0-9]+[.][0-9]+)-Preview-Release-x64[.]exe$")
+	re := regexp.MustCompile("^(?:Aruni|Sonect)-([0-9]+[.][0-9]+[.][0-9]+)-Preview-Release-x64[.]exe$")
 	var best asset
 	found := false
 	for _, rel := range list {
@@ -175,7 +175,7 @@ func latest(current string) (string, asset) {
 }
 func validInstaller(a asset) bool {
 	return a.Size > 0 &&
-		regexp.MustCompile(`^Sonect-[0-9]+[.][0-9]+[.][0-9]+-Preview-Release-x64[.]exe$`).MatchString(a.Name) &&
+		regexp.MustCompile(`^(?:Aruni|Sonect)-[0-9]+[.][0-9]+[.][0-9]+-Preview-Release-x64[.]exe$`).MatchString(a.Name) &&
 		regexp.MustCompile(`^sha256:[0-9a-f]{64}$`).MatchString(a.Digest)
 }
 
@@ -197,7 +197,7 @@ func main() {
 	defer func() {
 		if err := recover(); err != nil {
 			if len(os.Args) > 1 && os.Args[1] == "wait" {
-				title, _ := syscall.UTF16PtrFromString("Sonect Preview")
+				title, _ := syscall.UTF16PtrFromString("Aruni Preview")
 				msg, _ := syscall.UTF16PtrFromString("Не удалось установить обновление / Update failed: " + fmt.Sprint(err))
 				syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(msg)), uintptr(unsafe.Pointer(title)), 16)
 			} else {
@@ -242,7 +242,7 @@ func main() {
 	}
 	root, e := os.UserCacheDir()
 	must(e)
-	dir := filepath.Join(root, "SonectUpdate")
+	dir := filepath.Join(root, "AruniUpdate")
 	must(os.MkdirAll(dir, 0700))
 	if op == "progress" {
 		i, e := os.Stat(filepath.Join(dir, "preview.part"))
@@ -283,7 +283,7 @@ func main() {
 				panic(failure)
 			}
 		}()
-		runUpdateInstaller(file, a, "--sonect-apply-update", browser, profile)
+		runUpdateInstaller(file, a, "--aruni-apply-update", browser, profile)
 		return
 	}
 	v, a := latest(args[3])
@@ -304,7 +304,7 @@ func main() {
 		return
 	}
 	if a.Name == "" {
-		panic("no newer Sonect installer is available")
+		panic("no newer Aruni installer is available")
 	}
 	if !validInstaller(a) {
 		panic("GitHub release is missing a valid installer size or SHA-256 digest")
@@ -337,7 +337,7 @@ func main() {
 		must(os.Rename(part, file))
 		self, err := os.Executable()
 		must(err)
-		runUpdateInstaller(file, a, "--sonect-prepare-update", filepath.Join(filepath.Dir(self), "Sonect.exe"))
+		runUpdateInstaller(file, a, "--aruni-prepare-update", filepath.Join(filepath.Dir(self), "Aruni.exe"))
 		emit(M{"version": v})
 		return
 	}
@@ -357,7 +357,7 @@ func main() {
 	binary, e := os.ReadFile(self)
 	must(e)
 	must(os.WriteFile(worker, binary, 0700))
-	browser := filepath.Join(filepath.Dir(self), "Sonect.exe")
+	browser := filepath.Join(filepath.Dir(self), "Aruni.exe")
 	cmd := exec.Command(worker, "wait", args[2], args[3], a.Name, a.Digest,
 		strconv.FormatInt(a.Size, 10), browser, args[4])
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}

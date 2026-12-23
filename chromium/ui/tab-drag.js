@@ -129,7 +129,7 @@ function updateState(state) {
   tabs = new Map(state.tabs.map(tab => [tab.id, tab]));
   scheduleLayout();
 }
-window.souluChromiumOnState(updateState);
+window.aruniChromiumOnState(updateState);
 window.browserShell.getState().then(updateState).catch(console.error);
 const observer = new ResizeObserver(scheduleLayout);
 observer.observe(classic);

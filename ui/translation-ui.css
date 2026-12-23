@@ -1,17 +1,17 @@
-.sonect-translation[hidden]{display:none}
-.sonect-translation{position:fixed;z-index:180;top:56px;right:20px;width:min(340px,calc(100vw - 24px));padding:18px;max-height:calc(100dvh - 70px);overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);box-shadow:0 12px 35px var(--shadow);font:var(--type-compact)}
-.sonect-translation h2{font:var(--type-control);margin:0 0 12px}.sonect-translation p{margin:10px 0;color:var(--muted);font:var(--type-caption)}
-.sonect-translation select{width:100%;margin:6px 0 10px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--text);font:var(--type-compact)}
-.sonect-translation button{padding:8px 10px;border:0;border-radius:8px;background:var(--soft);color:var(--text);font:var(--type-compactControl);cursor:pointer;margin:4px 4px 4px 0}.sonect-translation button:hover{background:var(--pill)}
-.sonect-translation label{display:block;font:var(--type-compact)}.sonect-translation input{margin-right:8px}.sonect-translation button:focus-visible,.sonect-translation select:focus-visible{outline:2px solid var(--muted);outline-offset:2px}
-.sonect-translate-button{flex-shrink:0;width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center}.sonect-translate-button:hover,.sonect-translate-button[data-translated=true]{color:var(--text);background:var(--soft)}.sonect-translate-button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5}
-.sonect-qr canvas{display:block;margin:12px auto;background:white;max-width:100%;image-rendering:pixelated}.sonect-qr p{overflow-wrap:anywhere}
+.aruni-translation[hidden]{display:none}
+.aruni-translation{position:fixed;z-index:180;top:56px;right:20px;width:min(340px,calc(100vw - 24px));padding:18px;max-height:calc(100dvh - 70px);overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);box-shadow:0 12px 35px var(--shadow);font:var(--type-compact)}
+.aruni-translation h2{font:var(--type-control);margin:0 0 12px}.aruni-translation p{margin:10px 0;color:var(--muted);font:var(--type-caption)}
+.aruni-translation select{width:100%;margin:6px 0 10px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--text);font:var(--type-compact)}
+.aruni-translation button{padding:8px 10px;border:0;border-radius:8px;background:var(--soft);color:var(--text);font:var(--type-compactControl);cursor:pointer;margin:4px 4px 4px 0}.aruni-translation button:hover{background:var(--pill)}
+.aruni-translation label{display:block;font:var(--type-compact)}.aruni-translation input{margin-right:8px}.aruni-translation button:focus-visible,.aruni-translation select:focus-visible{outline:2px solid var(--muted);outline-offset:2px}
+.aruni-translate-button{flex-shrink:0;width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center}.aruni-translate-button:hover,.aruni-translate-button[data-translated=true]{color:var(--text);background:var(--soft)}.aruni-translate-button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5}
+.aruni-qr canvas{display:block;margin:12px auto;background:white;max-width:100%;image-rendering:pixelated}.aruni-qr p{overflow-wrap:anywhere}
 /* 1.0.89: header with icon close, one action row, one font scale. */
-.sonect-translation-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}.sonect-translation-head h2{margin:0}
-.sonect-translation label{margin:0 0 2px;color:var(--muted);font:var(--type-caption)}.sonect-translation select{color:var(--text)}
-.sonect-translation-actions{display:flex;align-items:center;gap:6px;margin:4px 0 8px}
-.sonect-translation .sonect-translation-icon{display:grid;place-items:center;width:30px;height:30px;padding:0;margin:0;border-radius:50%;background:transparent;font:var(--type-compactControl);font-size:18px;line-height:1}
-.sonect-translation .sonect-translation-icon:hover{background:var(--soft)}
-.sonect-translation .sonect-translation-primary{margin:0;background:var(--blue-soft,var(--soft))}
+.aruni-translation-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}.aruni-translation-head h2{margin:0}
+.aruni-translation label{margin:0 0 2px;color:var(--muted);font:var(--type-caption)}.aruni-translation select{color:var(--text)}
+.aruni-translation-actions{display:flex;align-items:center;gap:6px;margin:4px 0 8px}
+.aruni-translation .aruni-translation-icon{display:grid;place-items:center;width:30px;height:30px;padding:0;margin:0;border-radius:50%;background:transparent;font:var(--type-compactControl);font-size:18px;line-height:1}
+.aruni-translation .aruni-translation-icon:hover{background:var(--soft)}
+.aruni-translation .aruni-translation-primary{margin:0;background:var(--blue-soft,var(--soft))}
 /* 1.0.89: language label above its dropdown with a gap. */
-.sonect-translation label:has(select){display:grid;gap:6px;margin:0 0 12px}.sonect-translation label:has(select) select{margin:0}
+.aruni-translation label:has(select){display:grid;gap:6px;margin:0 0 12px}.aruni-translation label:has(select) select{margin:0}

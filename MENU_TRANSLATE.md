@@ -1,10 +1,10 @@
-# Soulu Menu System and Soulu Translate
+# Aruni Menu System and Aruni Translate
 
 ## Translation provenance
 
 Official upstream repositories and the Mozilla fork were inspected; compatibility
 of this supplied binary with the selected current Mozilla models was verified
-by real inference. Soulu wraps upstream JavaScript into a classic local script
+by real inference. Aruni wraps upstream JavaScript into a classic local script
 and embeds unchanged WASM in a Blob worker. The worker avoids dynamic JavaScript
 evaluation and uses the shell's restrictive CSP with `wasm-unsafe-eval`.
 
@@ -38,7 +38,7 @@ guards; cancellation removes queued requests and discards stale results.
 The worker is disposed when the shell closes. Available model routes are bounded
 to the three pinned pairs, rather than an unbounded language inventory.
 
-Always/never preferences are persisted in each profile's `soulu-settings.json`.
+Always/never preferences are persisted in each profile's `aruni-settings.json`.
 Private-tab preferences remain in memory and are discarded with that tab.
 Shared downloaded model buffers contain public model files, not private page
 text. QR codes are generated locally with qrcode-generator 2.0.4.

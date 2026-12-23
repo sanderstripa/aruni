@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(SonectHomeSpeech LANGUAGES C CXX)
+project(AruniHomeSpeech LANGUAGES C CXX)
 
 include(FetchContent)
 set(CMAKE_CXX_STANDARD 20)
@@ -25,6 +25,6 @@ FetchContent_Declare(whisper
 )
 FetchContent_MakeAvailable(whisper)
 
-add_library(sonect_home_speech SHARED home_speech_win.cc)
-target_compile_definitions(sonect_home_speech PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-target_link_libraries(sonect_home_speech PRIVATE whisper bcrypt winmm)
+add_library(aruni_home_speech SHARED home_speech_win.cc)
+target_compile_definitions(aruni_home_speech PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_libraries(aruni_home_speech PRIVATE whisper bcrypt winmm)

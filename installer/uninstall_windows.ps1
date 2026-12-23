@@ -1,10 +1,10 @@
 if ($phase -eq 1) {
-    # Limit process shutdown to paths installed by Sonect or controlled by its updater.
+    # Limit process shutdown to paths installed by Aruni or controlled by its updater.
     $owned = @(
-        'Sonect.exe',
-        'sonect-settings.exe',
+        'Aruni.exe',
+        'aruni-settings.exe',
         'chrome_proxy.exe',
-        'vpn\native-host\SonectVpnHost.exe',
+        'vpn\native-host\AruniVpnHost.exe',
         'vpn\native-host\xray\xray.exe',
         'vpn\native-host\sudoku\sudoku.exe'
     ) | ForEach-Object { Join-Path $root $_ }
@@ -13,7 +13,7 @@ if ($phase -eq 1) {
         if ($owned -contains $path) { return $true }
         $parent = [IO.Path]::GetDirectoryName($path)
         $name = [IO.Path]::GetFileName($path)
-        return ($parent -eq $update -and $name -match '^Sonect-\d+\.\d+\.\d+-Preview-Release-x64\.exe$') -or
+        return ($parent -eq $update -and $name -match '^Aruni-\d+\.\d+\.\d+-Preview-Release-x64\.exe$') -or
             ($name -eq 'handoff.exe' -and [IO.Path]::GetDirectoryName($parent) -eq $update -and
                 [IO.Path]::GetFileName($parent).StartsWith('handoff-'))
     }
@@ -28,12 +28,12 @@ if ($phase -eq 1) {
         $process = Get-Process -Id $item.ProcessId -ErrorAction SilentlyContinue
         if ($process -and !$process.HasExited -and $process.Path -eq $item.ExecutablePath -and !$process.WaitForExit(2000)) {
             $process.Kill()
-            if (!$process.WaitForExit(5000)) { throw "Sonect process is still running: $($item.ExecutablePath)" }
+            if (!$process.WaitForExit(5000)) { throw "Aruni process is still running: $($item.ExecutablePath)" }
         }
     }
 
     if (@(Get-CimInstance Win32_Process | Where-Object { IsOwnedProcess $_.ExecutablePath }).Count) {
-        throw 'Sonect restarted during removal. Close it and retry.'
+        throw 'Aruni restarted during removal. Close it and retry.'
     }
 
     # Resolve redirected folders using Windows rather than assuming a profile path.
@@ -46,8 +46,8 @@ if ($phase -eq 1) {
     }
     foreach ($folder in ($shortcutRoots | Where-Object { $_ } | Select-Object -Unique)) {
         if (!(Test-Path -LiteralPath $folder -PathType Container)) { continue }
-        $browserTargets = @((Join-Path $root 'Sonect.exe'), (Join-Path $root 'chrome_proxy.exe'))
-        foreach ($relative in @('', 'Sonect Preview', 'SonectChromium')) {
+        $browserTargets = @((Join-Path $root 'Aruni.exe'), (Join-Path $root 'chrome_proxy.exe'))
+        foreach ($relative in @('', 'Aruni Preview', 'AruniChromium')) {
             $parent = if ($relative) { Join-Path $folder $relative } else { $folder }
             if (!(Test-Path -LiteralPath $parent -PathType Container)) { continue }
             if ((Get-Item -LiteralPath $parent -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
@@ -77,8 +77,8 @@ foreach ($view in @('Registry32','Registry64')) {
                     ForEach-Object { "$_\" })
             }
             foreach ($prefix in $prefixes) {
-                $product = 'Software\SonectChromium'.TrimStart('\')
-                $uninstall = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\SonectChromium'
+                $product = 'Software\AruniChromium'.TrimStart('\')
+                $uninstall = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\AruniChromium'
                 # A registration for another installation remains associated
                 # with that installation and can be removed from its own setup.
                 $key = $base.OpenSubKey($prefix + $product)
@@ -87,7 +87,7 @@ foreach ($view in @('Registry32','Registry64')) {
                 $key = $base.OpenSubKey($prefix + $uninstall)
                 $path = if ($key) { try { $key.GetValue('InstallLocation') } finally { $key.Dispose() } }
                 if ($path -and $path -ne $root) { continue }
-                foreach ($relative in @($product, $uninstall, 'Software\Classes\SonectChromium.Url')) {
+                foreach ($relative in @($product, $uninstall, 'Software\Classes\AruniChromium.Url')) {
                     if ($key = $base.OpenSubKey($prefix + $relative)) {
                         $key.Dispose()
                         $base.DeleteSubKeyTree($prefix + $relative, $false)
@@ -101,7 +101,7 @@ foreach ($view in @('Registry32','Registry64')) {
                         $names = @(foreach ($name in $run.GetValueNames()) {
                             $command = $run.GetValue($name)
                             if ($command -isnot [string]) { continue }
-                            foreach ($exe in @('Sonect.exe','chrome_proxy.exe')) {
+                            foreach ($exe in @('Aruni.exe','chrome_proxy.exe')) {
                                 $target = Join-Path $root $exe
                                 $quoted = '"' + $target + '"'
                                 if ($command -eq $target -or $command -eq $quoted -or
@@ -122,10 +122,10 @@ foreach ($view in @('Registry32','Registry64')) {
                 $registered = $prefix + 'Software\RegisteredApplications'
                 $key = $base.OpenSubKey($registered)
                 if ($key) {
-                    try { $value = $key.GetValue('SonectChromium') } finally { $key.Dispose() }
-                    if ($value -eq 'Software\SonectChromium\Capabilities') {
+                    try { $value = $key.GetValue('AruniChromium') } finally { $key.Dispose() }
+                    if ($value -eq 'Software\AruniChromium\Capabilities') {
                         $key = $base.OpenSubKey($registered, $true)
-                        try { $key.DeleteValue('SonectChromium', $false) } finally { $key.Dispose() }
+                        try { $key.DeleteValue('AruniChromium', $false) } finally { $key.Dispose() }
                     }
                 }
             }

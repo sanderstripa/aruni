@@ -3,16 +3,16 @@
   // Import 3.0: one two-pane dialog. Sources on the left (detected browser
   // profiles, another profile folder, files), data with counts on the right.
   const names={bookmarks:['Закладки и папки','Bookmarks and folders'],history:['История','History'],autofill:['Автозаполнение','Autofill'],tabs:['Открытые вкладки','Open tabs'],passwords:['Пароли','Passwords'],preferences:['Поисковые системы','Search engines']};
-  const hints={bookmarks:['Объединяются с вашими закладками, повторы пропускаются','Merged with your bookmarks; duplicates are skipped'],history:['Адреса и время посещений','Addresses and visit times'],autofill:['Адреса и значения форм, без банковских карт','Addresses and form values, no cards'],tabs:['Откроются фоновыми вкладками','Open as background tabs'],passwords:['Сохраняются в менеджере паролей Sonect','Saved to the Sonect password manager'],preferences:['Поисковые системы исходного браузера','Search engines from the source browser']};
+  const hints={bookmarks:['Объединяются с вашими закладками, повторы пропускаются','Merged with your bookmarks; duplicates are skipped'],history:['Адреса и время посещений','Addresses and visit times'],autofill:['Адреса и значения форм, без банковских карт','Addresses and form values, no cards'],tabs:['Откроются фоновыми вкладками','Open as background tabs'],passwords:['Сохраняются в менеджере паролей Aruni','Saved to the Aruni password manager'],preferences:['Поисковые системы исходного браузера','Search engines from the source browser']};
   const order=['bookmarks','history','autofill','tabs','preferences'];
   const fileKinds=[['bookmarks','Закладки','Bookmarks','HTML-файл','HTML file','bookmark'],['passwords','Пароли','Passwords','CSV-файл','CSV file','key'],['tabs','Вкладки','Tabs','HTML-файл','HTML file','tabs']];
   const palette=['#4a8af4','#2a9d8f','#e07a3f','#8a6ad8','#d0477a','#3c9d4b','#c28a1a'];
   const ICON={bookmark:'M6 3h12v18l-6-4-6 4V3Z',key:'M14 3a7 7 0 1 1-4 13l-6 6H1v-3l6-6a7 7 0 0 1 7-10Z|M16 7h.01',tabs:'M3 8h18v12H3z|M8 8V4h8v4',folder:'M3 6h6l2 2h10v11H3z',info:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z|M12 11v5|M12 8h.01',ok:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z|m8 12.5 2.8 2.8L16 9.5',wait:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z',spin:'M12 3a9 9 0 1 0 9 9',warn:'M12 4 3 20h18L12 4Z|M12 10v4|M12 17h.01',file:'M7 3h7l5 5v13H7V3Z|M14 3v5h5'};
   const svg=kind=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');for(const d of ICON[kind].split('|')){const p=document.createElementNS(s.namespaceURI,'path');p.setAttribute('d',d);s.append(p);}return s;};
   const plural=(n,one,few,many)=>{const a=Math.abs(n)%100,b=a%10;return a>10&&a<20?many:b===1?one:b>1&&b<5?few:many;};
-  const LAST='sonect.lastImport';
+  const LAST='aruni.lastImport';
   function lastImport(){try{return JSON.parse(localStorage.getItem(LAST)||'null');}catch{return null;}}
-  async function open({ui=window.sonectSettings,api=window.browserShell,sourceHint='',currentProfileOnly=false}={}) {
+  async function open({ui=window.aruniSettings,api=window.browserShell,sourceHint='',currentProfileOnly=false}={}) {
     const {t,el,button,dialog}=ui;
     const L=(ru,en)=>t(ru,en);
     const call=(action,payload)=>api.browserImport(action,payload);
@@ -28,7 +28,7 @@
     const message=e=>{const text=e?.message||String(e||'');if(closed)return;notice.textContent=translate(text);notice.hidden=!text;};
     const wrap=fn=>()=>Promise.resolve().then(fn).catch(message);
     function translate(text){
-      const known=[[/busy|close the source browser/i,'Закройте исходный браузер полностью и повторите.'],[/turned off in the destination/i,'Эти данные отключены в профиле Sonect, куда идёт импорт.'],[/could not be read|unreadable/i,'Файл недоступен или повреждён.'],[/more than 500 tabs/i,'В файле больше 500 вкладок.'],[/CSV file could not/i,'CSV-файл не подошёл: нужны столбцы url, username, password.'],[/password manager is unavailable/i,'Менеджер паролей недоступен.'],[/No window is open/i,'Нет окна для профиля назначения.'],[/bookmarks could not be added/i,'Закладки не удалось добавить.'],[/No supported profile data/i,'В выбранной папке нет данных браузера.'],[/does not match/i,'Формат файла не подходит.']];
+      const known=[[/busy|close the source browser/i,'Закройте исходный браузер полностью и повторите.'],[/turned off in the destination/i,'Эти данные отключены в профиле Aruni, куда идёт импорт.'],[/could not be read|unreadable/i,'Файл недоступен или повреждён.'],[/more than 500 tabs/i,'В файле больше 500 вкладок.'],[/CSV file could not/i,'CSV-файл не подошёл: нужны столбцы url, username, password.'],[/password manager is unavailable/i,'Менеджер паролей недоступен.'],[/No window is open/i,'Нет окна для профиля назначения.'],[/bookmarks could not be added/i,'Закладки не удалось добавить.'],[/No supported profile data/i,'В выбранной папке нет данных браузера.'],[/does not match/i,'Формат файла не подходит.']];
       if(L('ru','en')==='en')return text;
       for(const [re,ru] of known)if(re.test(text))return ru;
       return text;
@@ -84,7 +84,7 @@
     function renderFooter(){
       foot.replaceChildren();
       if(phase==='form'){
-        if(!currentProfileOnly&&targets.length){const label=el('label',undefined,'to');label.append(document.createTextNode(L('Куда','To')));const select=el('select');for(const p of targets)select.add(new Option(p.name+(p.id===activeTarget?L(' · текущий',' · current'):''),p.id));select.add(new Option(L('+ Новый профиль Sonect','+ New Sonect profile'),'__new__'));select.value=target;select.onchange=()=>{target=select.value;renderFooter();};label.append(select);foot.append(label);
+        if(!currentProfileOnly&&targets.length){const label=el('label',undefined,'to');label.append(document.createTextNode(L('Куда','To')));const select=el('select');for(const p of targets)select.add(new Option(p.name+(p.id===activeTarget?L(' · текущий',' · current'):''),p.id));select.add(new Option(L('+ Новый профиль Aruni','+ New Aruni profile'),'__new__'));select.value=target;select.onchange=()=>{target=select.value;renderFooter();};label.append(select);foot.append(label);
           if(target==='__new__'){const input=el('input');input.type='text';input.maxLength=80;input.placeholder=L('Название профиля','Profile name');input.value=newName;input.oninput=()=>{newName=input.value;run.disabled=!canRun();};foot.append(input);}}
         foot.append(el('span',undefined,'sp'));
         const cancel=button(L('Отмена','Cancel'),()=>modal.close(),'ghost');
@@ -110,7 +110,7 @@
     async function pickFile(kind,asSource){
       const token=++serial;notice.hidden=true;
       // Automated tests can name a file; the native side accepts that only in its test mode.
-      const request={kind},testPath=window.sonectImportTestPaths?.[kind];if(testPath)request.path=testPath;
+      const request={kind},testPath=window.aruniImportTestPaths?.[kind];if(testPath)request.path=testPath;
       const selected=await call('file',request);if(closed||token!==serial||!selected?.id)return;
       if(selected.kind&&selected.kind!==kind)throw Error('does not match');
       const entry={id:selected.id,kind,name:selected.name};
@@ -175,7 +175,7 @@
       if(result.message)message(result.message);
       const reports=Object.values(result.categories||{});
       try{localStorage.setItem(LAST,JSON.stringify({at:Date.now(),source:source.kind?source.name:(source.browser?source.browser+' · ':'')+source.name,imported:reports.reduce((n,r)=>n+(r.imported||0),0),skipped:reports.reduce((n,r)=>n+(r.skipped||0),0),status:result.status}));}catch{}
-      window.dispatchEvent(new CustomEvent('sonect-import-finished'));
+      window.dispatchEvent(new CustomEvent('aruni-import-finished'));
       renderAll();document.querySelector('.imp2-foot .primary')?.focus();
     }
     dialog(L('Импорт данных','Import data'),host=>{
@@ -194,5 +194,5 @@
     else if(sourceHint==='__csv__')await pickFile('passwords',true).catch(message);
     else if(sourceHint){for(const b of catalog||[]){const p=b.profiles.find(x=>x.id===sourceHint);if(p){await inspect({...p,browser:b.browser});break;}}}
   }
-  window.sonectBrowserImport={open,lastImport};
+  window.aruniBrowserImport={open,lastImport};
 })();

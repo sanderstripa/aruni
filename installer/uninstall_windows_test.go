@@ -22,40 +22,40 @@ func TestInstallationFilesUsesOwnershipManifest(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	self := filepath.Join(root, "Uninstall Sonect.exe")
+	self := filepath.Join(root, "Uninstall Aruni.exe")
 	foreign := filepath.Join(root, "notes.txt")
 	if err := os.WriteFile(foreign, []byte("unrelated"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	writeManifest("sonect-native", "Sonect.exe", "vpn/native-host/xray/xray.exe", "Uninstall Sonect.exe")
+	writeManifest("aruni-native", "Aruni.exe", "vpn/native-host/xray/xray.exe", "Uninstall Aruni.exe")
 	files, dirs, marker, err := installationFiles(root, self)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(files, filepath.Join(root, "Sonect.exe")) ||
+	if !slices.Contains(files, filepath.Join(root, "Aruni.exe")) ||
 		slices.Contains(files, self) || slices.Contains(files, foreign) || slices.Contains(files, marker) {
 		t.Fatalf("unexpected removal plan: %v", files)
 	}
 	if !dirs[filepath.Join(root, "vpn", "native-host", "xray")] || dirs[root] {
 		t.Fatalf("unexpected directory plan: %v", dirs)
 	}
-	writeManifest("sonect-native", "Sonect.exe", "../another-app.exe")
+	writeManifest("aruni-native", "Aruni.exe", "../another-app.exe")
 	if _, _, _, err := installationFiles(root, self); err == nil {
 		t.Fatal("accepted a path outside the installation")
 	}
-	writeManifest("another-product", "Sonect.exe")
+	writeManifest("another-product", "Aruni.exe")
 	if _, _, _, err := installationFiles(root, self); err == nil {
 		t.Fatal("accepted another product's manifest")
 	}
 }
 
-func TestRemoveSonectFileCanBeRetried(t *testing.T) {
+func TestRemoveAruniFileCanBeRetried(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "owned")
 	if err := os.WriteFile(path, []byte("owned"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {
-		if err := removeSonectFile(path); err != nil {
+		if err := removeAruniFile(path); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -65,7 +65,7 @@ func TestRemoveSonectFileCanBeRetried(t *testing.T) {
 }
 
 func TestUninstallPowerShellParsesAndPreservesLiteralPaths(t *testing.T) {
-	path := "C:\\Sonect's “Preview”; folder"
+	path := "C:\\Aruni's “Preview”; folder"
 	script := "$null={" + uninstallScript + "};" +
 		"$null={" + cleanupScript + "};" +
 		"[Console]::OutputEncoding=[Text.Encoding]::UTF8;" +

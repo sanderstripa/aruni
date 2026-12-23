@@ -1,4 +1,4 @@
-# Soulu motion language — Beta 1.0.50
+# Aruni motion language — Beta 1.0.50
 
 ## Architecture
 

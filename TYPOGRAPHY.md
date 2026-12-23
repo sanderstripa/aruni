@@ -1,4 +1,4 @@
-# Soulu typography
+# Aruni typography
 
 ## One semantic model
 
@@ -68,8 +68,8 @@ Remaining text-family exceptions:
 
 ## 2026-12-09 update: system font
 
-Sonect-owned pages, popups and panels no longer bundle Onest or Inter. `--font-ui` is
+Aruni-owned pages, popups and panels no longer bundle Onest or Inter. `--font-ui` is
 `system-ui, "Segoe UI", "Segoe UI Emoji", "Segoe UI Symbol", sans-serif` (the font Chromium itself uses on Windows),
 the font files and preloads were removed, `typography.js` no longer waits for fonts and the native menu uses Segoe UI.
-The installer and the CEF tree still use their own sources; `ui/fonts/manifest.json` is only read for the installer metric header.
+The installer still uses its own typography metric header; `ui/fonts/manifest.json` is only read for that header.
 Reader article content font choices are unchanged.

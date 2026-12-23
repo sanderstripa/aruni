@@ -1,10 +1,10 @@
-# Soulu first-run setup
+# Aruni first-run setup
 
 The six-step local flow runs in one native content tab beneath the existing browser shell. It uses existing profile settings, SitePolicy, PasswordVault/importer and VPN helper services. No Settings 2.0, alternative configuration store, cloud importer or new engine is introduced.
 
 ## Profile eligibility and persistence
 
-State resides in `Profiles/<id>/soulu-settings.json`, under `onboarding`: status (`not_started`, `completed`, `skipped`), step, draft source/category/privacy choices and native outcomes. The existing atomic WriteJson writer is used. Completed/skipped flows never launch automatically again. A pending flow resumes its stored step. Incognito never receives a marker or privileged onboarding bridge. The bridge accepts only the exact packaged document in the active normal tab of the active profile; it cannot invoke arbitrary shell/settings APIs.
+State resides in `Profiles/<id>/aruni-settings.json`, under `onboarding`: status (`not_started`, `completed`, `skipped`), step, draft source/category/privacy choices and native outcomes. The existing atomic WriteJson writer is used. Completed/skipped flows never launch automatically again. A pending flow resumes its stored step. Incognito never receives a marker or privileged onboarding bridge. The bridge accepts only the exact packaged document in the active normal tab of the active profile; it cannot invoke arbitrary shell/settings APIs.
 
 Import intent is saved before work starts. Its native report is saved to the originating profile even if the user switches profiles during the background operation. A saved report suppresses repeat import. An interrupted operation requires review in the ordinary password manager and does not run automatically again. Source deduplication and DPAPI encryption remain unchanged. Keys are not persisted in onboarding drafts.
 
@@ -26,7 +26,7 @@ The ordinary Settings parser is extracted to `ui/vpn-key.js` and shared by onboa
 
 ## Visuals and accessibility
 
-Production `ui/branding/soulu-128.png` and `soulu-512.png` are composited unchanged. No concept logo is imported. `ui/onboarding-landscape.png` is one shared locally packaged generated landscape. Neutral SVG bookmark/clock/key elements, a glass shield and tunnel provide step illustrations without third-party brands. Real browser icons occur only in the source list. The existing Windows shell and window controls remain in place.
+Production `ui/branding/aruni-128.png` and `aruni-512.png` are composited unchanged. No concept logo is imported. `ui/onboarding-landscape.png` is one shared locally packaged generated landscape. Neutral SVG bookmark/clock/key elements, a glass shield and tunnel provide step illustrations without third-party brands. Real browser icons occur only in the source list. The existing Windows shell and window controls remain in place.
 
 The shared background was made with the built-in imagegen tool using this prompt: "Production UI hero background only, wide 2.6:1, airy soft blue and white glass-like landscape, smooth icy blue hills, pale luminous sky, reflective blue lake and delicate white flowing light trails, quiet composition with blank space for separately composited production assets. No text, logos, icons, petals, UI, browser logos or stock imagery."
 

@@ -7,8 +7,8 @@
 #sidebar.visible{transform:translateX(0);opacity:1;visibility:visible;pointer-events:auto;transition:transform var(--motion-sidebar-open) var(--motion-enter),opacity var(--motion-sidebar-open) var(--motion-enter),visibility 0s}
 #sidebarTabs{opacity:0;transition:opacity var(--motion-micro) var(--motion-exit)}
 #sidebar.visible #sidebarTabs{opacity:1;transition:opacity var(--motion-sidebar-content) var(--motion-enter) var(--motion-stagger)}
-html.cef-runtime body[data-layout=compact] #sidebar{top:48px}
-html.cef-runtime body[data-layout=classic] #sidebar{top:82px}
-html.cef-runtime body[data-bookmarks-bar=true][data-layout=compact] #sidebar{top:76px}
-html.cef-runtime body[data-bookmarks-bar=true][data-layout=classic] #sidebar{top:110px}
+html.aruni-runtime body[data-layout=compact] #sidebar{top:48px}
+html.aruni-runtime body[data-layout=classic] #sidebar{top:82px}
+html.aruni-runtime body[data-bookmarks-bar=true][data-layout=compact] #sidebar{top:76px}
+html.aruni-runtime body[data-bookmarks-bar=true][data-layout=classic] #sidebar{top:110px}
 @media(prefers-reduced-motion:reduce){#sidebar,#sidebar.visible{transform:none;transition-duration:var(--motion-reduced),var(--motion-reduced),0s}#sidebar{transition-delay:0s,0s,var(--motion-reduced)}#sidebar.visible{transition-delay:0s}#sidebarTabs,#sidebar.visible #sidebarTabs{transition:opacity var(--motion-reduced);transition-delay:0s}}

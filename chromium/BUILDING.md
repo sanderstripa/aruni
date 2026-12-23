@@ -1,6 +1,6 @@
-﻿# Building Sonect (native Chromium)
+﻿# Building Aruni (native Chromium)
 
-This procedure builds Chromium's native `chrome` target with the Sonect source
+This procedure builds Chromium's native `chrome` target with the Aruni source
 overlay and packages the Windows installer. No embedded browser framework is
 used.
 
@@ -24,7 +24,7 @@ SDK Debugging Tools, Windows 10+ x64 and at least 100 GB of free NTFS space.
 This project's preflight (`check_builder.py`) additionally requires 16 GB RAM.
 
 Practical recommendation: Windows 11 x64, 16 cores, 64 GB RAM, at least 300 GB
-free SSD, a persistent work directory (for example `C:\sonect-build`), Git,
+free SSD, a persistent work directory (for example `C:\aruni-build`), Git,
 Python 3, Node.js, PowerShell 7, and network access to GitHub, Chromium Git
 storage and CIPD. Keep the work directory between builds: incremental builds
 only recompile what changed.
@@ -32,8 +32,8 @@ only recompile what changed.
 ## Direct build
 
 ```powershell
-python chromium/check_builder.py --work-root C:\sonect-build
-./chromium/build-windows.ps1 -WorkRoot C:\sonect-build -Jobs 8
+python chromium/check_builder.py --work-root C:\aruni-build
+./chromium/build-windows.ps1 -WorkRoot C:\aruni-build -Jobs 8
 ```
 
 For 16 GB RAM start with `-Jobs 2`. The first checkout and compilation take
@@ -41,8 +41,8 @@ hours. `-PrepareOnly` fetches the locked source and dependencies and applies
 the overlay without compiling. The script never cleans an unrelated checkout; if
 its revisions differ, use a separate work root.
 
-`build-windows.ps1` builds into `out/Soulu` with `args.gn`. The release builds
-of Sonect use a separate `out/SonectRel` directory with the same arguments plus
+`build-windows.ps1` builds into `out/Aruni` with `args.gn`. The release builds
+of Aruni use a separate `out/AruniRel` directory with the same arguments plus
 `dcheck_always_on = false`:
 
 ```
@@ -63,9 +63,9 @@ use_remoteexec = false
 After editing the overlay, re-apply it and rebuild incrementally:
 
 ```powershell
-python chromium/prepare_source.py --chromium-src C:\sonect-build\chromium\src
-cd C:\sonect-build\chromium\src
-autoninja -C out/SonectRel chrome mini_installer_archive
+python chromium/prepare_source.py --chromium-src C:\aruni-build\chromium\src
+cd C:\aruni-build\chromium\src
+autoninja -C out/AruniRel chrome mini_installer_archive
 ```
 
 ## Installer
@@ -75,16 +75,15 @@ output together with the VPN runtime, the ad blocker library and the speech
 runtime, then builds the installer with the pinned installer core:
 
 ```powershell
-./chromium/build-installer.ps1 -ChromiumOut <out\SonectRel> -InstallerCheckout <installer checkout> `
-  -VpnRuntime <vpn-native> -AdblockDll <soulu_adblock.dll> -SpeechDll <sonect_home_speech.dll> `
+./chromium/build-installer.ps1 -ChromiumOut <out\AruniRel> -InstallerCheckout <installer checkout> `
+  -VpnRuntime <vpn-native> -AdblockDll <aruni_adblock.dll> -SpeechDll <aruni_home_speech.dll> `
   -OutputDirectory <empty output directory>
 ```
 
-The output is `Sonect-<version>-Preview-Release-x64.exe` and a runtime payload
+The output is `Aruni-<version>-Preview-Release-x64.exe` and a runtime payload
 ZIP. The installer's file version must match `source-lock.json`.
 
-The ad blocker library is built from `cef/soulu/adblock/` with Cargo (the folder
-name is historical). The offline voice search runtime is built by
+The ad blocker library is built from `adblock/` with Cargo. The offline voice search runtime is built by
 `speech/build-speech.ps1`; the speech model is not stored in git and is fetched
 during a clean build (`scripts/prepare-home-speech.py`).
 
@@ -92,8 +91,8 @@ during a clean build (`scripts/prepare-home-speech.py`).
 
 The standard hosted Windows runner only fits the source and transport checks
 (about 14 GB of working storage). A full build needs a dedicated self-hosted
-Windows runner (label `soulu-chromium` in the workflow) or a larger runner. To
-enable the compile job, set the repository variable `SOULU_CHROMIUM_RUNNER` to
-the JSON array of runner labels (optionally `SOULU_CHROMIUM_WORK_ROOT`). The job
+Windows runner (label `aruni-chromium` in the workflow) or a larger runner. To
+enable the compile job, set the repository variable `ARUNI_CHROMIUM_RUNNER` to
+the JSON array of runner labels (optionally `ARUNI_CHROMIUM_WORK_ROOT`). The job
 only runs on `main`, with read-only permissions and no persisted credentials.
 Never run it for untrusted pull requests.

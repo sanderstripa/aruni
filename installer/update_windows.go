@@ -17,8 +17,8 @@ func (a *Adapter) RunUpdate(args []string) (bool, error) {
 	if len(args) == 0 {
 		return false, nil
 	}
-	prepare := args[0] == "--sonect-prepare-update"
-	apply := args[0] == "--sonect-apply-update"
+	prepare := args[0] == "--aruni-prepare-update"
+	apply := args[0] == "--aruni-apply-update"
 	if !prepare && !apply {
 		return false, nil
 	}
@@ -29,12 +29,12 @@ func (a *Adapter) RunUpdate(args []string) (bool, error) {
 	if err != nil {
 		return true, err
 	}
-	browser := filepath.Join(dir, "Sonect.exe")
+	browser := filepath.Join(dir, "Aruni.exe")
 	if !strings.EqualFold(browser, filepath.Clean(args[1])) {
-		return true, fmt.Errorf("update target is not the registered Sonect installation")
+		return true, fmt.Errorf("update target is not the registered Aruni installation")
 	}
 	if info, err := os.Stat(browser); err != nil || !info.Mode().IsRegular() {
-		return true, fmt.Errorf("installed Sonect executable is unavailable")
+		return true, fmt.Errorf("installed Aruni executable is unavailable")
 	}
 	self, err := os.Executable()
 	if err != nil {
@@ -49,12 +49,12 @@ func (a *Adapter) RunUpdate(args []string) (bool, error) {
 		if verifyRuntime(raw, stage) == nil {
 			return true, nil
 		}
-		temp, err := os.MkdirTemp(filepath.Dir(self), "sonect-prepare-")
+		temp, err := os.MkdirTemp(filepath.Dir(self), "aruni-prepare-")
 		if err != nil {
 			return true, err
 		}
 		defer os.RemoveAll(temp)
-		if err := core.UnpackPrepared(raw, temp, "sonect-native", "Sonect.exe"); err != nil {
+		if err := core.UnpackPrepared(raw, temp, "aruni-native", "Aruni.exe"); err != nil {
 			return true, err
 		}
 		if err := verifyRuntime(raw, temp); err != nil {
@@ -66,7 +66,7 @@ func (a *Adapter) RunUpdate(args []string) (bool, error) {
 		return true, os.Rename(temp, stage)
 	}
 	if !filepath.IsAbs(args[2]) {
-		return true, fmt.Errorf("invalid Sonect profile path")
+		return true, fmt.Errorf("invalid Aruni profile path")
 	}
 	a.updateStage = stage
 	if err := a.Install(core.Options{Path: dir}); err != nil {

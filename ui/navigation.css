@@ -83,7 +83,7 @@ body .downloads-panel {
   transition: none;
 }
 .downloads-panel #closeDownloads,
-.gecko-download-actions button {
+.download-actions button {
   display: grid;
   place-items: center;
   flex: none;
@@ -95,9 +95,9 @@ body .downloads-panel {
   background: transparent;
 }
 .downloads-panel #closeDownloads:hover,
-.gecko-download-actions button:hover { background: var(--soft); }
+.download-actions button:hover { background: var(--soft); }
 .downloads-panel #closeDownloads svg,
-.gecko-download-actions svg {
+.download-actions svg {
   width: 16px;
   height: 16px;
   fill: none;
@@ -112,5 +112,5 @@ body .downloads-panel {
   min-height: 48px;
 }
 .downloads-panel .download-row > b { color: var(--muted); background: var(--soft); }
-.gecko-download-actions { display: flex; gap: 1px; }
-.gecko-download-actions button { cursor: pointer; }
+.download-actions { display: flex; gap: 1px; }
+.download-actions button { cursor: pointer; }

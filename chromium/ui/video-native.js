@@ -6,7 +6,7 @@
   ]);
   if (window !== window.top || location.protocol !== 'https:' ||
       location.port || !allowedHosts.has(location.hostname) ||
-      globalThis.__sonectVideoTransport) return;
+      globalThis.__aruniVideoTransport) return;
 
   const maxRequestSize = 4 * 1024 * 1024;
   const pending = new Map();
@@ -15,7 +15,7 @@
   let closed = false;
   const fail = (callback, error) => callback(JSON.stringify({ok: false, error}));
 
-  globalThis.__sonectVideoNative = (request, callback) => {
+  globalThis.__aruniVideoNative = (request, callback) => {
     if (typeof callback !== 'function') return;
     if (closed || typeof request !== 'string' || request.length > maxRequestSize ||
         pending.size >= 128) {
@@ -35,7 +35,7 @@
     return id;
   };
 
-  globalThis.__sonectVideoTransport = Object.freeze({
+  globalThis.__aruniVideoTransport = Object.freeze({
     take() {
       // Bound the maximum size of each transfer to the browser process.
       return outbound.shift() ?? null;
@@ -74,6 +74,6 @@
     },
   });
   window.addEventListener('pagehide', () => {
-    globalThis.__sonectVideoTransport.close();
+    globalThis.__aruniVideoTransport.close();
   }, {once: true});
 })();

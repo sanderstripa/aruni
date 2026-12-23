@@ -1,9 +1,9 @@
 import {addWebUiListener, sendWithPromise} from 'chrome://resources/js/cr.js';
 
-window.sonectHomeRequest = ({request, onSuccess, onFailure}) => {
+window.aruniHomeRequest = ({request, onSuccess, onFailure}) => {
   Promise.resolve().then(() => {
     const {action, payload} = JSON.parse(request);
-    return sendWithPromise('sonectHome', action, payload);
+    return sendWithPromise('aruniHome', action, payload);
   }).then(value => onSuccess(JSON.stringify(value)), error => {
     onFailure(400, String(error?.message ?? error));
   });
@@ -11,5 +11,5 @@ window.sonectHomeRequest = ({request, onSuccess, onFailure}) => {
 
 await import('./home-i18n.js');
 await import('./home.js');
-addWebUiListener('sonect-home-settings', state => window.sonectHomeApply?.(state));
-addWebUiListener('sonect-home-voice', phase => window.sonectHomeVoicePhase?.(phase));
+addWebUiListener('aruni-home-settings', state => window.aruniHomeApply?.(state));
+addWebUiListener('aruni-home-voice', phase => window.aruniHomeVoicePhase?.(phase));

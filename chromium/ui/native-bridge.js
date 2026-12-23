@@ -1,4 +1,4 @@
-/* CEF request compatibility only; transport and runtime are native Chromium. */
+/* Native Chromium WebUI request bridge. */
 (() => {
   'use strict';
   if (location.protocol !== 'chrome:' || location.host !== 'webui-browser' ||
@@ -6,15 +6,15 @@
   let sequence = 0;
   const pending = new Map();
   const stateListeners = new Set();
-  window.souluChromiumOnState = callback => {
+  window.aruniChromiumOnState = callback => {
     stateListeners.add(callback);
     return () => stateListeners.delete(callback);
   };
-  window.souluChromiumState = state => {
+  window.aruniChromiumState = state => {
     for (const callback of stateListeners) callback(state);
-    window.__sonectEmit?.('state', state);
+    window.__aruniEmit?.('state', state);
   };
-  window.souluChromiumReply = (id, success, result) => {
+  window.aruniChromiumReply = (id, success, result) => {
     const item = pending.get(id);
     if (!item) return;
     pending.delete(id);
@@ -22,8 +22,8 @@
     if (success) item.onSuccess?.(JSON.stringify(result));
     else item.onFailure?.(501, String(result));
   };
-  window.cefQuery = ({request, persistent, onSuccess, onFailure}) => {
-    // No CEF object exists. Existing Soulu scripts use this request signature.
+  window.aruniQuery = ({request, persistent, onSuccess, onFailure}) => {
+    // Existing Aruni scripts use this request signature.
     if (persistent) { onFailure?.(400, 'Persistent requests are not supported'); return; }
     let data;
     try { data = JSON.parse(request); }
@@ -49,8 +49,8 @@
       onFailure?.(408, 'Native Chromium request timed out');
     }, timeoutMs);
     pending.set(id, {onSuccess, onFailure, timeout});
-    try { chrome.send('soulu.request', [id, data.action, data.payload ?? null]); }
-    catch (error) { window.souluChromiumReply(id, false, error.message); }
+    try { chrome.send('aruni.request', [id, data.action, data.payload ?? null]); }
+    catch (error) { window.aruniChromiumReply(id, false, error.message); }
   };
   addEventListener('pagehide', () => {
     for (const item of pending.values()) clearTimeout(item.timeout);

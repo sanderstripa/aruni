@@ -28,7 +28,7 @@ def inspect(work_root):
     if not windows:
         blockers.append("Windows x64 host required for this native build configuration")
     if any(c.isspace() for c in str(work_root)) or not str(work_root).isascii():
-        blockers.append("Use a short ASCII work-root without spaces, e.g. C:\\soulu-build")
+        blockers.append("Use a short ASCII work-root without spaces, e.g. C:\\aruni-build")
     has_synced_checkout = (work_root / "chromium/.gclient_previous_sync_commits").is_file()
     if free < 30 * 1024**3:
         blockers.append("At least 30 GiB must remain free for Windows")

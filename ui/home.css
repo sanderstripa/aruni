@@ -16,7 +16,7 @@ svg[data-condition=storm]{color:#a288bf;fill:#b4a5cb22}
 svg[data-condition=fog]{color:#8996a2;fill:#aab4bd22}
 body[data-theme=dark] svg[data-condition=snow],body[data-theme=dark] svg[data-condition=heavySnow]{color:#edf7ff;fill:#dcebf522}
 
-/* Sonect: Home has no logo and no favorites panel. The weather sits just
+/* Aruni: Home has no logo and no favorites panel. The weather sits just
    above the search box, aligned with its right edge. */
 main{position:fixed;inset:0;width:auto;transform:none;display:grid;place-items:center;gap:0}
 .search-anchor{width:min(700px,calc(100vw - 48px))}

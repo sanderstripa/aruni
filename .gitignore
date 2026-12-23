@@ -11,7 +11,7 @@ vpn/native-host/xray/geoip.dat
 vpn/native-host/xray/geosite.dat
 vpn/native-host/xray/wintun.dll
 __pycache__/
-cef/soulu/adblock/target/
+adblock/target/
 
 /ui/third_party/bergamot-runtime.js
 

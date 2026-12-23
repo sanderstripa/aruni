@@ -9,8 +9,8 @@ const update = state => {
   document.body.dataset.onboarding = String(active);
   if (active) {
     frame = document.createElement('iframe');
-    frame.id = 'sonectOnboardingSurface';
-    frame.title = 'Первичная настройка Sonect';
+    frame.id = 'aruniOnboardingSurface';
+    frame.title = 'Первичная настройка Aruni';
     frame.src = onboardingUrl;
     document.body.append(frame);
   } else {
@@ -19,7 +19,7 @@ const update = state => {
   }
 };
 
-window.sonectOnboardingRequestFor = source => {
+window.aruniOnboardingRequestFor = source => {
   if (!wanted || source !== frame?.contentWindow) return null;
   return ({request, persistent, onSuccess, onFailure}) => {
     if (!wanted || source !== frame?.contentWindow) return;
@@ -31,12 +31,12 @@ window.sonectOnboardingRequestFor = source => {
         onFailure?.(403, 'Action unavailable in first-run setup');
         return;
       }
-      window.cefQuery({request, persistent, onSuccess, onFailure});
+      window.aruniQuery({request, persistent, onSuccess, onFailure});
     } catch (error) {
       onFailure?.(400, error.message);
     }
   };
 };
 
-window.souluChromiumOnState(update);
+window.aruniChromiumOnState(update);
 window.browserShell.getState().then(update).catch(console.error);

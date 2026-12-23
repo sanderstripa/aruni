@@ -1,12 +1,12 @@
-# Sonect on native Chromium
+# Aruni on native Chromium
 
-Sonect runs on **native Chromium 160.0.8195.20** (not an embedded framework).
+Aruni runs on **native Chromium 160.0.8195.20** (not an embedded framework).
 This directory is the source overlay that turns a pinned Chromium checkout into
-Sonect: the Sonect interface is registered as a trusted WebUI surface in
+Aruni: the Aruni interface is registered as a trusted WebUI surface in
 Chromium's own (Webium) browser window, and native handlers connect it to the
 browser.
 
-**Status:** Sonect 1.0.91 Preview is built from this overlay. It is a Preview;
+**Status:** Aruni 1.0.91 Preview is built from this overlay. It is a Preview;
 see "Known limitations" below.
 
 ## How it works
@@ -18,11 +18,10 @@ see "Known limitations" below.
   hash recorded in `upstream-files.json` before it is patched, so a changed
   upstream file fails loudly instead of being patched silently. `python chromium/prepare_source.py --chromium-src
   <src> --check` verifies the overlay without compiling.
-* `ui/` is the Sonect interface (shell, Home, settings, onboarding, history).
+* `ui/` is the Aruni interface (shell, Home, settings, onboarding, history).
   `chromium/ui/` contains the Chromium-specific host scripts and styles.
-  `native-bridge.js` provides the `window.cefQuery` request function that the
-  interface scripts use to talk to the native side. The name is historical:
-  there is no CEF in the runtime, and the transport is Chromium's WebUI message
+  `native-bridge.js` provides the `window.aruniQuery` request function that the
+  interface scripts use to talk to the native side over Chromium's WebUI message
   channel.
 * `native/` holds the native handlers: tab and window model, settings, Home,
   history, permission prompts, menus, ad blocker host, VPN controls and

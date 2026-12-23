@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const api = window.browserShell, safe = window.sonectReaderSafe;
+  const api = window.browserShell, safe = window.aruniReaderSafe;
   if (!api?.getCurrentSite || !safe) return;
   let state = {}, site = null, key = '', revision = 0, anchor = null, articleKey = '', saving = Promise.resolve(), probing = false;
   let menuSignature = '', preferencesSignature = '', reloadMenu = null, level = 'main', picking = '', promptId = 0;
@@ -25,7 +25,7 @@
     await api.setPopover(true, owner);
     const current = await api.getState();
     const height = current.clientHeight || 200;
-    // A bridge reply precedes CEF's asynchronous WasResized frame. Focusing
+    // A bridge reply precedes the asynchronous WasResized frame. Focusing
     // before the viewport arrives can scroll the document above the titlebar.
     await new Promise(resolve => {
       const deadline = performance.now() + 2000;
@@ -130,7 +130,7 @@
   }
   function toggle(label, checked, change, name) {
     const wrap = el('div', 'site-row'); if (name) wrap.append(glyph(name)); wrap.append(el('span', 'site-row-label', label));
-    const b = button('', () => change(!checked), 'sonect-site-toggle'); b.setAttribute('role', 'switch');
+    const b = button('', () => change(!checked), 'aruni-site-toggle'); b.setAttribute('role', 'switch');
     b.setAttribute('aria-checked', String(checked)); b.setAttribute('aria-label', label); wrap.append(b); return wrap;
   }
   const divider = () => el('hr', 'site-divider');
@@ -278,7 +278,7 @@
     settings.append(divider(), toggle('Изображения', prefs.images, () => preferences(p => ({images:!p.images}))));
     if (wasFocused && label) [...settings.querySelectorAll('[aria-label]')].find(n => n.getAttribute('aria-label') === label)?.focus();
   }
-  const promptShield = el('div', 'sonect-permission-shield'), prompt = el('section', 'sonect-permission-prompt');
+  const promptShield = el('div', 'aruni-permission-shield'), prompt = el('section', 'aruni-permission-prompt');
   prompt.hidden = promptShield.hidden = true;
   prompt.setAttribute('role', 'dialog'); prompt.setAttribute('aria-modal', 'true');
   prompt.setAttribute('aria-label', 'Разрешение сайта'); document.body.append(promptShield, prompt);
@@ -355,8 +355,8 @@
   async function sync(next) {
     state = next; await renderPrompt(next); const readerTop = chromeHeight();
     reader.style.top = `${readerTop}px`; reader.style.setProperty('--reader-top', `${readerTop}px`);
-    reader.style.left = document.documentElement.classList.contains('cef-runtime')
-      ? 'var(--sonect-bookmarks-width, 0px)' : state.bookmarksSidebarVisible ? '276px' : '0';
+    reader.style.left = document.documentElement.classList.contains('aruni-runtime')
+      ? 'var(--aruni-bookmarks-width, 0px)' : state.bookmarksSidebarVisible ? '276px' : '0';
     const nextKey = `${state.activeTabId}|${state.page?.url || 'about:blank'}|${state.page?.generation}`;
     if (key !== nextKey) {
       // Applying this site's blocker reloads its resources. Keep the anchored

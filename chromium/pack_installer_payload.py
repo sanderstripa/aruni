@@ -47,42 +47,42 @@ def pack(chrome_bin: Path, vpn: Path, adblock: Path, speech: Path, output: Path)
     if chrome_bin.name != "Chrome-bin" or not chrome_bin.is_dir():
         raise ValueError("Pass the Chrome-bin output of Chromium's installer archive target")
     if not vpn.is_dir():
-        raise ValueError("The prepared Sonect VPN runtime is required")
-    if adblock.name != "soulu_adblock.dll" or not adblock.is_file():
-        raise ValueError("Pass the Release build of the Sonect ad blocker DLL")
-    if speech.name != "sonect_home_speech.dll" or not speech.is_file():
-        raise ValueError("Pass the Release build of the Sonect Home speech DLL (chromium/speech)")
+        raise ValueError("The prepared Aruni VPN runtime is required")
+    if adblock.name != "aruni_adblock.dll" or not adblock.is_file():
+        raise ValueError("Pass the Release build of the Aruni ad blocker DLL")
+    if speech.name != "aruni_home_speech.dll" or not speech.is_file():
+        raise ValueError("Pass the Release build of the Aruni Home speech DLL (chromium/speech)")
     speech_sources = ROOT / "ui/speech"
     model = speech_sources / "ggml-tiny.bin"
     if not model.is_file() or model.stat().st_size != SPEECH_MODEL_SIZE:
-        raise ValueError("ui/speech/ggml-tiny.bin is missing; copy it from the CEF install or run scripts/prepare-home-speech.py")
+        raise ValueError("ui/speech/ggml-tiny.bin is missing; run scripts/prepare-home-speech.py")
     with model.open("rb") as file:
         if hashlib.file_digest(file, "sha256").hexdigest() != SPEECH_MODEL_SHA256:
             raise ValueError("ui/speech/ggml-tiny.bin failed integrity verification")
     payload = dict(files_below(chrome_bin))
-    # Sonect branding: the installed browser executable is Sonect.exe.
-    payload["Sonect.exe"] = payload.pop("chrome.exe")
+    # Aruni branding: the installed browser executable is Aruni.exe.
+    payload["Aruni.exe"] = payload.pop("chrome.exe")
     payload.update((f"vpn/native-host/{name}", path) for name, path in files_below(vpn))
-    payload["ui/sonect-icon.ico"] = ROOT / "ui/sonect-icon.ico"
-    payload["soulu_adblock.dll"] = adblock
-    # Offline Home voice search, laid out as in the CEF install (ui/speech).
-    payload["sonect_home_speech.dll"] = speech
+    payload["ui/aruni-icon.ico"] = ROOT / "ui/aruni-icon.ico"
+    payload["aruni_adblock.dll"] = adblock
+    # Offline Home voice search, laid out as ui/speech.
+    payload["aruni_home_speech.dll"] = speech
     payload["ui/speech/ggml-tiny.bin"] = model
     for name in ("README.md", "model.LICENSE", "whisper.LICENSE"):
         payload[f"ui/speech/{name}"] = speech_sources / name
-    adblock_sources = ROOT / "cef/soulu/adblock"
+    adblock_sources = ROOT / "adblock"
     payload["licenses/adblock/LICENSE-MPL-2.0"] = adblock_sources / "LICENSE-MPL-2.0"
     payload.update((f"licenses/adblock/{name}", path)
                    for name, path in files_below(adblock_sources / "notices"))
     required = {
-        "Sonect.exe", "sonect-settings.exe", f"{version}/chrome.dll", f"{version}/icudtl.dat",
-        f"{version}/resources.pak", "vpn/native-host/SonectVpnHost.exe",
+        "Aruni.exe", "aruni-settings.exe", f"{version}/chrome.dll", f"{version}/icudtl.dat",
+        f"{version}/resources.pak", "vpn/native-host/AruniVpnHost.exe",
         "vpn/native-host/xray/xray.exe", "vpn/native-host/sudoku/sudoku.exe",
-        "vpn/native-host/components.json", "soulu_adblock.dll",
-        "sonect_home_speech.dll", "ui/speech/ggml-tiny.bin",
+        "vpn/native-host/components.json", "aruni_adblock.dll",
+        "aruni_home_speech.dll", "ui/speech/ggml-tiny.bin",
     }
     if missing := required - payload.keys():
-        raise ValueError(f"Incomplete Sonect runtime: {', '.join(sorted(missing))}")
+        raise ValueError(f"Incomplete Aruni runtime: {', '.join(sorted(missing))}")
     if any(path.name.lower() == "libcef.dll" for path in payload.values()):
         raise ValueError("Unexpected browser engine library in the payload")
     for name in required:
@@ -93,7 +93,7 @@ def pack(chrome_bin: Path, vpn: Path, adblock: Path, speech: Path, output: Path)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         staged = Path(temp) / "payload.zip"
-        manifest = {"distribution": version, "sonectVersion": app_version, "files": []}
+        manifest = {"distribution": version, "aruniVersion": app_version, "files": []}
         with zipfile.ZipFile(staged, "x", compression=zipfile.ZIP_DEFLATED) as archive:
             for name, path in sorted(payload.items()):
                 with path.open("rb") as file:

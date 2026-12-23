@@ -1,5 +1,5 @@
 {
-  "product": "Soulu Chromium Preview 1",
+  "product": "Aruni Chromium Preview 1",
   "branch": "chromium-preview",
   "status": "native-source-port-in-progress",
   "working_windows_archive": false,
@@ -7,7 +7,7 @@
   "runtime_acceptance": "NOT RUN",
   "source_checks": {
     "tested_commit": "3e854a8b61f1feed61c41a46d36116b1fdf4507a",
-    "windows_run": "https://github.com/sanderstripa/soulu/actions/runs/41602674329",
+    "windows_run": "https://github.com/sanderstripa/sonect/actions/runs/41602674329",
     "result": "passed",
     "python_tests": 3,
     "transport_tests": 5,
@@ -25,10 +25,10 @@
     "Enable a suitable Windows source-build runner using BUILDING.md",
     "Compile native Chromium overlay and resolve compiler/build errors",
     "Adapt original DOM HTML writes to preserved WebUI Trusted Types enforcement",
-    "Integrate Soulu Home and complete settings sessions",
+    "Integrate Aruni Home and complete settings sessions",
     "Integrate Xray/Sudoku with per-profile proxy and helper process management",
     "Integrate own request and cosmetic ad blocking",
-    "Integrate Soulu history/bookmarks/profiles/permission controls with native services",
+    "Integrate Aruni history/bookmarks/profiles/permission controls with native services",
     "Verify secure storage, profile/incognito isolation and UI anchors",
     "Run requested Windows visual, video, functionality and smoothness acceptance",
     "Assemble and publish complete portable ZIP only after mandatory acceptance"

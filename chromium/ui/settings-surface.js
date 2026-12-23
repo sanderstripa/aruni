@@ -1,14 +1,14 @@
 const surface = document.createElement('dialog');
-surface.id = 'sonectSettingsSurface';
+surface.id = 'aruniSettingsSurface';
 const frame = document.createElement('iframe');
-frame.title = 'Sonect';
+frame.title = 'Aruni';
 surface.append(frame);
 document.body.append(surface);
 
 let previousFocus;
 let session;
 
-// Sonect: Settings is revealed only after its content has rendered, with a
+// Aruni: Settings is revealed only after its content has rendered, with a
 // compositor-only fade/slide (opacity + transform), and the document stays
 // loaded after first use so reopening is a data refresh, not a page load.
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -26,8 +26,8 @@ function animateSurface(frames, backdrop, options) {
 }
 function reveal() {
   clearTimeout(revealTimer);
-  if (!surface.open || !surface.classList.contains('sonect-pending')) return;
-  surface.classList.remove('sonect-pending');
+  if (!surface.open || !surface.classList.contains('aruni-pending')) return;
+  surface.classList.remove('aruni-pending');
   if (reducedMotion.matches) return;
   animateSurface([{opacity: 0, transform: 'translateY(-8px)'}, {opacity: 1, transform: 'none'}],
                  [{opacity: 0}, {opacity: 1}],
@@ -36,14 +36,14 @@ function reveal() {
 
 function emitToSettings(event, value) {
   if (!surface.open || frame.contentWindow?.location.href !== frame.src) return;
-  frame.contentWindow.__sonectEmit?.(event, value);
+  frame.contentWindow.__aruniEmit?.(event, value);
 }
 
 window.browserShell.onState(state => emitToSettings('state', state));
 window.vpn.onState(state => emitToSettings('vpnState', state));
 
 function nativeRequest(action, payload = null) {
-  return new Promise((resolve, reject) => window.cefQuery({
+  return new Promise((resolve, reject) => window.aruniQuery({
     request: JSON.stringify({action, payload}),
     persistent: false,
     onSuccess: response => resolve(JSON.parse(response)),
@@ -84,7 +84,7 @@ async function save(current, requested) {
   const {snapshot} = current;
   if (current !== session || !snapshot || requested?.profile !== snapshot.profile ||
       state.activeProfileId !== snapshot.profile) {
-    throw new Error('Reopen settings for the active Sonect profile');
+    throw new Error('Reopen settings for the active Aruni profile');
   }
   const payload = Object.fromEntries(Object.entries(requested.settings ?? {}).filter(
     ([key, value]) => JSON.stringify(snapshot.settings[key]) !== JSON.stringify(value)));
@@ -156,13 +156,13 @@ function close() {
     delete surface.dataset.closing;
     stopMotion();
     surface.close();
-    surface.classList.remove('sonect-pending');
+    surface.classList.remove('aruni-pending');
     previousFocus?.focus({preventScroll: true});
   };
   surface.dataset.closing = 'true';
   // A hidden (occluded/minimised) window pauses animations, so the WAAPI
   // finished promise would not settle until it is shown again; close now.
-  if (reducedMotion.matches || surface.classList.contains('sonect-pending') ||
+  if (reducedMotion.matches || surface.classList.contains('aruni-pending') ||
       document.visibilityState === 'hidden') {
     finish();
     return;
@@ -183,7 +183,7 @@ function close() {
       .finished.then(done, () => {});
 }
 
-window.sonectSettingsRequestFor = source => {
+window.aruniSettingsRequestFor = source => {
   if (!(surface.open || prewarming) || source !== frame.contentWindow) return null;
   // The Settings document outlives one open/close cycle; bind each request to
   // the session that is live when it is made.
@@ -230,33 +230,33 @@ window.sonectSettingsRequestFor = source => {
           nativeRequest('browser.openTab', {url: 'https://chromewebstore.google.com/'});
       open.then(() => {
         done(null);
-        if (current === session) source.sonectSettingsRequestClose?.();
+        if (current === session) source.aruniSettingsRequestClose?.();
       }, error => onFailure?.(400, error.message));
     } else {
-      window.cefQuery({request, persistent, onSuccess, onFailure});
+      window.aruniQuery({request, persistent, onSuccess, onFailure});
     }
   };
 };
 
 surface.addEventListener('cancel', event => {
   event.preventDefault();
-  frame.contentWindow?.sonectSettingsRequestClose?.();
+  frame.contentWindow?.aruniSettingsRequestClose?.();
 });
 
 function loadSettingsDocument() {
   surface.style.removeProperty('height');
-  frame.src = '/soulu/settings.html?host=overlay';
+  frame.src = '/aruni/settings.html?host=overlay';
 }
 
-window.sonectOpenSettingsSurface = (requested, requestedAction) => {
+window.aruniOpenSettingsSurface = (requested, requestedAction) => {
   const section = typeof requested === 'string' ? requested : '';
   // Import 3.0: an optional action, such as 'importHtml', runs once Settings is ready.
   const action = typeof requestedAction === 'string' ? requestedAction : '';
   const wasPrewarming = prewarming;
   if (prewarming) endPrewarm();
   if (surface.open && !surface.dataset.closing) {
-    if (section) frame.contentWindow?.sonectSettings?.openSection(section);
-    if (action) frame.contentWindow?.sonectSettings?.runAction?.(action);
+    if (section) frame.contentWindow?.aruniSettings?.openSection(section);
+    if (action) frame.contentWindow?.aruniSettings?.runAction?.(action);
     return;
   }
   if (surface.dataset.closing) {
@@ -264,11 +264,11 @@ window.sonectOpenSettingsSurface = (requested, requestedAction) => {
     stopMotion();
   } else {
     previousFocus = document.activeElement;
-    surface.classList.add('sonect-pending');
+    surface.classList.add('aruni-pending');
     surface.showModal();
   }
   const current = session = {section, action};
-  const settings = frame.getAttribute('src') ? frame.contentWindow?.sonectSettings : null;
+  const settings = frame.getAttribute('src') ? frame.contentWindow?.aruniSettings : null;
   clearTimeout(revealTimer);
   revealTimer = setTimeout(reveal, 900);
   if (!settings) {
@@ -279,7 +279,7 @@ window.sonectOpenSettingsSurface = (requested, requestedAction) => {
     if (current !== session) return;
     settings.openSection(section);
     if (action) settings.runAction?.(action);
-    frame.contentWindow?.sonectMotion?.cancel();
+    frame.contentWindow?.aruniMotion?.cancel();
     frame.focus();
     requestAnimationFrame(() => requestAnimationFrame(reveal));
   }, () => {
@@ -287,7 +287,7 @@ window.sonectOpenSettingsSurface = (requested, requestedAction) => {
   });
 };
 
-// Sonect: warm the first open. On a fresh profile the first Settings/overview
+// Aruni: warm the first open. On a fresh profile the first Settings/overview
 // open stalled 100-330 ms compiling GPU pipelines and loading the document.
 // After startup, while idle and visible, load Settings into the closed (inert,
 // ~transparent) surface, draw the frosted backdrop and the tab overview once at
@@ -298,7 +298,7 @@ let prewarmBackdrop = null;
 function endPrewarm() {
   clearTimeout(prewarmTimer);
   prewarming = false;
-  surface.classList.remove('sonect-prewarm');
+  surface.classList.remove('aruni-prewarm');
   surface.inert = false;
   prewarmBackdrop?.remove();
   prewarmBackdrop = null;
@@ -312,10 +312,10 @@ function finishPrewarm() {
   try { frame.contentDocument?.documentElement.getBoundingClientRect(); } catch (_) {}
   afterFrames(4, () => { if (prewarming) { endPrewarm(); setTimeout(prewarmRest, 250); } });
 }
-// Sonect: overview/bookmarks prewarm runs after the settings prewarm, never concurrently.
+// Aruni: overview/bookmarks prewarm runs after the settings prewarm, never concurrently.
 function prewarmRest() {
   if (surface.open || document.visibilityState === 'hidden') return;
-  window.sonectNavigation?.prewarmOverview?.().catch(() => {});
+  window.aruniNavigation?.prewarmOverview?.().catch(() => {});
 }
 function prewarm() {
   if (document.visibilityState === 'hidden') {
@@ -326,9 +326,9 @@ function prewarm() {
   prewarming = true;
   session = {section: '', prewarm: true};
   surface.inert = true;
-  surface.classList.add('sonect-prewarm');
+  surface.classList.add('aruni-prewarm');
   prewarmBackdrop = document.createElement('div');
-  prewarmBackdrop.className = 'sonect-prewarm-backdrop';
+  prewarmBackdrop.className = 'aruni-prewarm-backdrop';
   prewarmBackdrop.setAttribute('aria-hidden', 'true');
   document.body.append(prewarmBackdrop);
   loadSettingsDocument();

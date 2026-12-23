@@ -1,10 +1,10 @@
-"""Sonect import integration test (Chromium port, Import 3.0).
+"""Aruni import integration test (Chromium port, Import 3.0).
 
 Builds a synthetic Chrome-like profile plus bookmark/tab HTML and password CSV
-files in a temporary folder, starts a freshly built Sonect with an isolated
---user-data-dir and SONECT_IMPORT_TEST_ROOT pointing at that folder, and drives
+files in a temporary folder, starts a freshly built Aruni with an isolated
+--user-data-dir and ARUNI_IMPORT_TEST_ROOT pointing at that folder, and drives
 the native import API over the DevTools protocol. Nothing is read from the
-real browsers on the machine: with SONECT_IMPORT_TEST_ROOT set, discovery scans
+real browsers on the machine: with ARUNI_IMPORT_TEST_ROOT set, discovery scans
 only the fixture and the Firefox/ImporterList entries are skipped.
 
 Usage:
@@ -160,7 +160,7 @@ class DevTools:
         return result['result'].get('value')
 
 
-REQUEST = '''(action,payload)=>new Promise((resolve,reject)=>window.cefQuery({
+REQUEST = '''(action,payload)=>new Promise((resolve,reject)=>window.aruniQuery({
   request:JSON.stringify({action,payload}),persistent:false,
   onSuccess:v=>resolve(v?JSON.parse(v):null),onFailure:(_,m)=>reject(new Error(m))}))'''
 
@@ -197,10 +197,10 @@ def main():
     parser.add_argument('--port', type=int, default=9347)
     parser.add_argument('--keep', action='store_true', help='keep the browser and fixture for manual checks')
     args = parser.parse_args()
-    root = Path(tempfile.mkdtemp(prefix='sonect-import-test-'))
+    root = Path(tempfile.mkdtemp(prefix='aruni-import-test-'))
     fixture, profile_dir = root / 'fixture', root / 'profile'
     files = make_fixture(fixture)
-    env = dict(os.environ, SONECT_IMPORT_TEST_ROOT=str(fixture))
+    env = dict(os.environ, ARUNI_IMPORT_TEST_ROOT=str(fixture))
     browser = subprocess.Popen([args.chrome, f'--user-data-dir={profile_dir}',
                                 f'--remote-debugging-port={args.port}', '--no-first-run',
                                 '--window-position=-32000,-32000', '--window-size=1100,800',
@@ -224,10 +224,10 @@ def main():
                 pass
             time.sleep(0.3)
         if not target:
-            raise RuntimeError('The Sonect window did not appear')
+            raise RuntimeError('The Aruni window did not appear')
         dt = DevTools(target['webSocketDebuggerUrl'])
         for _ in range(100):
-            if dt.evaluate('typeof window.cefQuery==="function"'):
+            if dt.evaluate('typeof window.aruniQuery==="function"'):
                 break
             time.sleep(0.2)
         state = native(dt, 'browser.state.get')

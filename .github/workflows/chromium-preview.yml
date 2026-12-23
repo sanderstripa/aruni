@@ -25,6 +25,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --test chromium/tests/native-bridge.test.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/build-translation-runtime.py --bergamot-only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python chromium/tests/check_upstream.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/generate-typography.py --check
@@ -75,7 +77,7 @@ jobs:
       - name: Capture installer screens
         shell: pwsh
         run: |
-          $core = ./scripts/fetch-installer-core.ps1
+          $core = [string](./scripts/fetch-installer-core.ps1 | Select-Object -Last 1)
           Push-Location $core
           npm install --ignore-scripts --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { throw 'Playwright dependency installation failed' }

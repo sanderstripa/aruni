@@ -2,9 +2,11 @@
 import base64
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import io
 import json
 from pathlib import Path
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.error
@@ -29,6 +31,18 @@ def fetch(path):
             time.sleep(1 + attempt)
 
 
+def fetch_archive(src: Path, relative: str) -> None:
+    lock = json.loads((HERE / "source-lock.json").read_text())
+    revision = lock["chromium"]["revision"]
+    url = f"https://chromium.googlesource.com/chromium/src/+archive/{revision}/{relative}.tar.gz"
+    with urllib.request.urlopen(url, timeout=120) as response:
+        archive = response.read()
+    target = src / relative
+    target.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
+        tar.extractall(target, filter="data")
+
+
 def main():
     hashes = json.loads((HERE / "upstream-files.json").read_text())
     with tempfile.TemporaryDirectory() as directory:
@@ -40,6 +54,8 @@ def main():
                 path = src / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
+        fetch_archive(src, "tools/grit")
+        fetch_archive(src, "chrome/app")
         prepare(src, check=True)
         report = prepare(src)
         report["upstream_hashes_verified"] = True

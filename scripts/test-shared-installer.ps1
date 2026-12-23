@@ -1,7 +1,8 @@
 param([string]$Go='go',[switch]$SkipBuild)
 $ErrorActionPreference='Stop'
 $repo=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$core=& (Join-Path $PSScriptRoot 'fetch-installer-core.ps1')
+$core=[string](& (Join-Path $PSScriptRoot 'fetch-installer-core.ps1') | Select-Object -Last 1)
+if(!(Test-Path -LiteralPath (Join-Path $core 'build.ps1'))){throw "Pinned installer core is missing at $core"}
 $work=Join-Path $repo '.tmp/installer-core-test'
 if(Test-Path $work){Remove-Item $work -Recurse -Force}
 Copy-Item -LiteralPath $core -Destination $work -Recurse

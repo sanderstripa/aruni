@@ -370,7 +370,9 @@ def plan(source):
         '    "aruni_version.h",\n    "aruni_message_handler.cc",\n    "aruni_message_handler.h",\n'
         '    "aruni_mcp_policy.cc",\n    "aruni_mcp_policy.h",\n'
         '    "aruni_mcp_host.cc",\n    "aruni_mcp_host.h",\n'
-        '    "aruni_mcp_server.cc",\n    "aruni_mcp_server.h",')
+        '    "aruni_mcp_server.cc",\n    "aruni_mcp_server.h",\n'
+        '    "aruni_mcp_audit.cc",\n    "aruni_mcp_audit.h",\n'
+        '    "aruni_mcp_throttle.cc",\n    "aruni_mcp_throttle.h",')
     text = replace_once(text, '  if (is_mac) {\n    sources += [ "webui_browser_window_mac.mm" ]\n  }',
         '  if (is_win) {\n'
         '    sources += [\n'
@@ -527,6 +529,20 @@ def plan(source):
     client_text = replace_once(client_text, '#include "chrome/browser/net/profile_network_context_service.h"',
         '#include "components/viz/common/switches.h"\n#include "chrome/browser/net/profile_network_context_service.h"')
     client_text = replace_once(client_text,
+        '#include "chrome/browser/net/profile_network_context_service.h"',
+        '#include "chrome/browser/ui/webui_browser/aruni_mcp_throttle.h"\n'
+        '#include "chrome/browser/net/profile_network_context_service.h"')
+    client_text = replace_once(client_text,
+        'void ChromeContentBrowserClient::CreateThrottlesForNavigation(\n'
+        '    content::NavigationThrottleRegistry& registry) {\n'
+        '  CreateAndAddChromeThrottlesForNavigation(registry);\n'
+        '}',
+        'void ChromeContentBrowserClient::CreateThrottlesForNavigation(\n'
+        '    content::NavigationThrottleRegistry& registry) {\n'
+        '  CreateAndAddChromeThrottlesForNavigation(registry);\n'
+        '  aruni::MaybeAddMcpNavigationThrottle(registry);\n'
+        '}')
+    client_text = replace_once(client_text,
         'ChromeContentBrowserClient::CreateBrowserMainParts(bool is_integration_test) {\n',
         'ChromeContentBrowserClient::CreateBrowserMainParts(bool is_integration_test) {\n'
         '  // Aruni: the WebUI browser frame embeds the tab surface. With the default\n'
@@ -569,7 +585,10 @@ def plan(source):
         '  registry->RegisterBooleanPref("aruni.mcp.enabled", false);\n'
         '  registry->RegisterIntegerPref("aruni.mcp.port", 17321);\n'
         '  registry->RegisterStringPref("aruni.mcp.key_hash", "");\n'
-        '  registry->RegisterStringPref("aruni.mcp.ai_profile_path", "");\n').encode()
+        '  registry->RegisterStringPref("aruni.mcp.ai_profile_path", "");\n'
+        '  registry->RegisterBooleanPref("aruni.mcp.allowlist_enabled", true);\n'
+        '  registry->RegisterListPref("aruni.mcp.allowlist");\n'
+        '  registry->RegisterDictionaryPref("aruni.mcp.tools");\n').encode()
     name = "chrome/app/theme/chromium/BRANDING"
     branding = originals[name]
     for key in ("PRODUCT_FULLNAME", "PRODUCT_SHORTNAME", "PRODUCT_INSTALLER_FULLNAME",

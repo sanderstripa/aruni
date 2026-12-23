@@ -1,6 +1,7 @@
 import json
 import sys
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -8,14 +9,17 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE / "mcp"))
+from audit import AuditLog, origin_only, record_is_safe  # noqa: E402
 from protocol import (  # noqa: E402
     PROTOCOL,
     MockState,
+    allowlist_allows,
     handle_http,
     hash_key,
     looks_like_login,
     navigate_allowed,
     origin_allowed,
+    parse_allowlist_entry,
     serve,
     tool_allowed,
 )
@@ -36,7 +40,7 @@ def modern_headers(method, name=None, key="test-key", origin=None, version=PROTO
     return headers
 
 
-def rpc(method, params=None, request_id=1):
+def rpc(method, params=None, request_id=1, client="Hermes"):
     body = {
         "jsonrpc": "2.0",
         "id": request_id,
@@ -46,6 +50,7 @@ def rpc(method, params=None, request_id=1):
             "_meta": {
                 "io.modelcontextprotocol/protocolVersion": PROTOCOL,
                 "io.modelcontextprotocol/clientCapabilities": {},
+                "io.modelcontextprotocol/clientInfo": {"name": client, "version": "1"},
             },
         },
     }
@@ -63,15 +68,35 @@ class PolicyTests(unittest.TestCase):
     def test_tools_deny_secrets_and_later_stage_actions(self):
         for name in ("tabs_list", "tab_open", "tab_close", "navigate", "page_read", "screenshot"):
             self.assertTrue(tool_allowed(name), name)
-        for name in ("passwords", "cookies", "cdp", "click", "type", "download"):
+        for name in ("passwords", "cookies", "cdp", "click", "type", "download", "audit_log"):
             self.assertFalse(tool_allowed(name), name)
+        self.assertFalse(tool_allowed("navigate", {"navigate"}))
 
-    def test_navigate_stage1_http_only_with_allowlist_hook(self):
-        self.assertTrue(navigate_allowed("https://example.com/path"))
-        self.assertFalse(navigate_allowed("file:///etc/passwd"))
-        self.assertFalse(navigate_allowed("chrome://settings"))
-        self.assertFalse(navigate_allowed("https://user:pass@example.com"))
-        self.assertFalse(navigate_allowed("https://example.com", allowlist_enabled=True))
+    def test_navigate_allowlist_default_deny(self):
+        self.assertTrue(navigate_allowed("about:blank"))
+        self.assertFalse(navigate_allowed("https://example.com/path"))
+        self.assertFalse(navigate_allowed("file:///etc/passwd", allowlist_enabled=False))
+        self.assertFalse(navigate_allowed("chrome://settings", allowlist_enabled=False))
+        self.assertFalse(navigate_allowed("https://user:pass@example.com", allowlist_enabled=False))
+        self.assertTrue(navigate_allowed("https://example.com", allowlist_enabled=False))
+
+    def test_allowlist_hosts_subdomains_ports_idn_and_userinfo(self):
+        entries = [
+            parse_allowlist_entry("example.com"),
+            parse_allowlist_entry("example.org", include_subdomains=True),
+            parse_allowlist_entry("пример.рф"),
+            parse_allowlist_entry("secure.example:8443"),
+        ]
+        self.assertTrue(allowlist_allows("https://example.com/a?b=1", entries))
+        self.assertFalse(allowlist_allows("https://www.example.com/", entries))
+        self.assertTrue(allowlist_allows("https://www.example.org/", entries))
+        self.assertFalse(allowlist_allows("https://example.org.evil.test/", entries))
+        self.assertTrue(allowlist_allows("https://пример.рф/", entries))
+        self.assertTrue(allowlist_allows("https://xn--e1afmkfd.xn--p1ai/", entries))
+        self.assertTrue(allowlist_allows("https://secure.example:8443/", entries))
+        self.assertFalse(allowlist_allows("https://secure.example/", entries))
+        self.assertFalse(navigate_allowed("https://allowed.example@evil.test/", entries=entries))
+        self.assertFalse(allowlist_allows("https://evil.test/after-redirect", entries))
 
     def test_login_detection(self):
         self.assertTrue(looks_like_login(True, "https://example.com/", "Home"))
@@ -148,6 +173,54 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(payload["error"]["code"], -32022)
 
+    def test_acceptance_disallowed_site_blocked_and_logged(self):
+        status, payload, _ = self.call(
+            modern_headers("tools/call", "navigate"),
+            rpc("tools/call", {"name": "navigate", "arguments": {
+                "tabId": 1, "url": "https://evil.test/secret?token=abc"}}))
+        self.assertEqual(status, 200)
+        structured = payload["result"]["structuredContent"]
+        self.assertEqual(structured["status"], "blocked")
+        self.assertIn("allowlist", structured["message"])
+        rows = self.state.audit.query()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["tool"], "navigate")
+        self.assertEqual(rows[0]["site"], "https://evil.test")
+        self.assertEqual(rows[0]["result"], "blocked")
+        self.assertEqual(rows[0]["ownerDecision"], "blocked-by-allowlist")
+        self.assertEqual(rows[0]["client"], "Hermes")
+        self.assertNotIn("secret", json.dumps(rows))
+        self.assertNotIn("token", json.dumps(rows))
+        self.assertNotIn("abc", json.dumps(rows))
+
+    def test_agent_cannot_read_or_clear_audit_via_mcp(self):
+        for name in ("audit_query", "audit_log", "allowlist_add"):
+            status, payload, _ = self.call(
+                modern_headers("tools/call", name),
+                rpc("tools/call", {"name": name, "arguments": {}}))
+            self.assertEqual(payload["result"]["structuredContent"]["status"], "denied")
+        self.assertEqual(self.state.audit.query()[-1]["result"], "blocked")
+
+
+class AuditLogTests(unittest.TestCase):
+    def test_redaction_and_retention(self):
+        log = AuditLog()
+        now = int(time.time())
+        log.append("Hermes", "navigate", "https://example.com/path?token=secret", "ok", now=now)
+        log.append("Hermes", "navigate", "https://old.test/x", "blocked", now=now - 40 * 24 * 3600)
+        rows = log.query()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["site"], "https://example.com")
+        self.assertTrue(record_is_safe("Hermes", "navigate", rows[0]["site"], "ok", "n/a"))
+        self.assertEqual(origin_only("https://example.com/path?token=secret"), "https://example.com")
+        exported = log.export("json")
+        self.assertNotIn("token", exported)
+        self.assertNotIn("/path", exported)
+        csv_body = log.export("csv")
+        self.assertIn("owner_decision", csv_body)
+        log.clear()
+        self.assertEqual(log.query(), [])
+
 
 class LiveMockServerTests(unittest.TestCase):
     def test_scripted_protocol_against_mock_server(self):
@@ -194,6 +267,9 @@ class SettingsSnippetTests(unittest.TestCase):
         self.assertEqual(preview.count(">MCP<"), 1)
         self.assertIn("Сервер не запущен: MCP выключен или ключ не выпущен.", source)
         self.assertIn("revoke.disabled = !state.hasKey", source)
+        self.assertIn("renderAllowlist", source)
+        self.assertIn("renderAudit", source)
+        self.assertIn("mcp.auditClear", source)
 
     def test_ai_profile_is_listed_and_not_created_hidden(self):
         handler = (HERE / "native" / "aruni_message_handler.cc").read_text(encoding="utf-8")
@@ -202,6 +278,10 @@ class SettingsSnippetTests(unittest.TestCase):
         self.assertIn('row.Set("name", ai_profile ? "AI-профиль"', handler)
         self.assertIn("/*is_hidden=*/false", host)
         self.assertNotIn("/*is_hidden=*/true", host)
+        self.assertIn("settings.mcp.auditClear", handler)
+        throttle = (HERE / "native" / "aruni_mcp_throttle.cc").read_text(encoding="utf-8")
+        self.assertIn("WillRedirectRequest", throttle)
+        self.assertIn("blocked-by-allowlist", throttle)
 
 
 if __name__ == "__main__":

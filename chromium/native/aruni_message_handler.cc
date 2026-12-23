@@ -2855,6 +2855,48 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
     ok(base::Value(aruni::OpenAiProfileWindow(browser_->GetProfile())));
     return;
   }
+  if (action == "settings.mcp.setAllowlistEnabled") {
+    if (!payload.is_bool()) { fail("Allowlist enabled must be a boolean"); return; }
+    ok(base::Value(aruni::SetMcpAllowlistEnabled(browser_->GetProfile(), payload.GetBool())));
+    return;
+  }
+  if (action == "settings.mcp.addAllowlistEntry") {
+    if (!payload.is_dict()) { fail("Allowlist entry must be an object"); return; }
+    ok(base::Value(aruni::AddMcpAllowlistEntry(browser_->GetProfile(), payload.GetDict())));
+    return;
+  }
+  if (action == "settings.mcp.updateAllowlistEntry") {
+    if (!payload.is_dict()) { fail("Allowlist entry must be an object"); return; }
+    ok(base::Value(aruni::UpdateMcpAllowlistEntry(browser_->GetProfile(), payload.GetDict())));
+    return;
+  }
+  if (action == "settings.mcp.removeAllowlistEntry") {
+    if (!payload.is_dict()) { fail("Allowlist entry must be an object"); return; }
+    ok(base::Value(aruni::RemoveMcpAllowlistEntry(browser_->GetProfile(), payload.GetDict())));
+    return;
+  }
+  if (action == "settings.mcp.setToolEnabled") {
+    if (!payload.is_dict()) { fail("Tool toggle must be an object"); return; }
+    const auto* tool = payload.GetDict().FindString("tool");
+    const auto enabled = payload.GetDict().FindBool("enabled");
+    if (!tool || !enabled.has_value()) { fail("Tool toggle is incomplete"); return; }
+    ok(base::Value(aruni::SetMcpToolEnabled(browser_->GetProfile(), *tool, *enabled)));
+    return;
+  }
+  if (action == "settings.mcp.auditQuery") {
+    ok(base::Value(aruni::QueryMcpAuditForOwner(
+        browser_->GetProfile(), payload.is_dict() ? payload.GetDict() : base::DictValue())));
+    return;
+  }
+  if (action == "settings.mcp.auditExport") {
+    ok(base::Value(aruni::ExportMcpAuditForOwner(
+        browser_->GetProfile(), payload.is_dict() ? payload.GetDict() : base::DictValue())));
+    return;
+  }
+  if (action == "settings.mcp.auditClear") {
+    ok(base::Value(aruni::ClearMcpAuditForOwner(browser_->GetProfile())));
+    return;
+  }
   if (action == "browser.mcp.stop") {
     aruni::StopMcpFromOwner(browser_->GetProfile());
     ok();

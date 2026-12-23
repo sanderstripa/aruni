@@ -36,14 +36,18 @@ python chromium/check_builder.py --work-root C:\aruni-build
 ./chromium/build-windows.ps1 -WorkRoot C:\aruni-build -Jobs 8
 ```
 
+The default build is the release configuration in `out/AruniRel`. Use
+`-Dev` for the development directory `out/Aruni`.
+
 For 16 GB RAM start with `-Jobs 2`. The first checkout and compilation take
 hours. `-PrepareOnly` fetches the locked source and dependencies and applies
 the overlay without compiling. The script never cleans an unrelated checkout; if
 its revisions differ, use a separate work root.
 
-`build-windows.ps1` builds into `out/Aruni` with `args.gn`. The release builds
-of Aruni use a separate `out/AruniRel` directory with the same arguments plus
-`dcheck_always_on = false`:
+`build-windows.ps1` builds the installer configuration into `out/AruniRel` with
+`args-rel.gn` and compiles `chrome` plus `mini_installer_archive`. Pass `-Dev`
+to keep the older development directory `out/Aruni` and `args.gn`. Release
+arguments match `args.gn` plus `dcheck_always_on = false`:
 
 ```
 target_os = "win"

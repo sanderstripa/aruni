@@ -21,11 +21,11 @@ def replace_once(text, before, after):
 
 
 def plan(source):
-    expected = json.loads((HERE / "upstream-files.json").read_text())
+    expected = json.loads((HERE / "upstream-files.json").read_text(encoding="utf-8"))
     previous = {}
     marker = source / "ARUNI-SOURCE.json"
     if marker.exists():
-        previous = json.loads(marker.read_text())["files"]
+        previous = json.loads(marker.read_text(encoding="utf-8"))["files"]
         for name, sha in previous.items():
             if Path(name).is_absolute() or ".." in Path(name).parts:
                 raise ValueError("Unsafe path in prior overlay manifest")
@@ -42,7 +42,7 @@ def plan(source):
         if digest(data) != sha:
             if name not in previous:
                 raise ValueError(f"Upstream file differs from lock: {name}")
-            revision = json.loads((HERE / "source-lock.json").read_text())["chromium"]["revision"]
+            revision = json.loads((HERE / "source-lock.json").read_text(encoding="utf-8"))["chromium"]["revision"]
             data = subprocess.check_output(["git", "show", f"{revision}:{name}"], cwd=source)
             if digest(data) != sha:
                 raise ValueError(f"Pristine git source differs from lock: {name}")
@@ -325,7 +325,7 @@ def plan(source):
         if path.name.startswith("aruni_home_"):
             directory = home_dir
         writes[directory + path.name] = path.read_bytes()
-    version = (HERE / "VERSION").read_text().strip()
+    version = (HERE / "VERSION").read_text(encoding="utf-8").strip()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError(f"Invalid Aruni version: {version!r}")
     writes[native_dir + "aruni_version.h"] = (
@@ -366,6 +366,18 @@ def plan(source):
   if (GetPrefs()->GetBoolean(prefs::kHomePageIsNewTabPage))""").encode()
     name = native_dir + "BUILD.gn"
     text = replace_once(originals[name], 'source_set("impl") {\n  sources = [',
+        'source_set("aruni_hooks") {\n'
+        '  public = [\n'
+        '    "aruni_mcp_host.h",\n'
+        '    "aruni_mcp_policy.h",\n'
+        '    "aruni_mcp_throttle.h",\n'
+        '    "aruni_permission_prompt.h",\n'
+        '  ]\n'
+        '  public_deps = [\n'
+        '    "//base",\n'
+        '    "//components/permissions",\n'
+        '  ]\n'
+        '}\n\n'
         'source_set("impl") {\n  sources = [\n    "aruni_permission_prompt.cc",\n    "aruni_permission_prompt.h",\n'
         '    "aruni_version.h",\n    "aruni_message_handler.cc",\n    "aruni_message_handler.h",\n'
         '    "aruni_mcp_policy.cc",\n    "aruni_mcp_policy.h",\n'
@@ -383,15 +395,18 @@ def plan(source):
         '    ]\n    libs = [ "dwmapi.lib", "oleacc.lib", "shcore.lib" ]\n  }\n\n'
         '  if (is_mac) {\n    sources += [ "webui_browser_window_mac.mm" ]\n  }')
     text = replace_once(text, '    "//chrome/browser/app_mode",',
-        '    "//base/version_info",\n    "//base:i18n",\n    "//chrome/browser:browser_process",\n'
+        '    ":aruni_hooks",\n'
+        '    "//base/version_info",\n    "//base:i18n",\n    "//chrome/app:command_ids",\n'
+        '    "//chrome/browser:browser_process",\n'
         '    "//chrome/browser/app_mode",\n'
+        '    "//chrome/browser/lifetime",\n'
         '    "//chrome/browser/profiles:profile_util",\n'
         '    "//chrome/browser/ui/navigator",')
     text = replace_once(text, '    "//chrome/browser/ui/navigator",',
         '    "//chrome/browser/ui/navigator",\n    "//chrome/browser/ui/thumbnails",')
     text = replace_once(text, '    "//components/omnibox/browser:vector_icons",',
         '    "//components/omnibox/browser:vector_icons",\n'
-        '    "//chrome/browser/net",\n    "//chrome/browser/download",\n'
+        '    "//chrome/browser/net",\n    "//chrome/browser/net:impl",\n    "//chrome/browser/download",\n'
         '    "//components/bookmarks/browser",\n    "//components/download/content/public",\n'
         '    "//components/favicon/content",\n'
         '    "//components/find_in_page",\n'
@@ -413,6 +428,8 @@ def plan(source):
         '    "//chrome/browser/importer",\n'
         '    "//chrome/browser/profiles/keep_alive",\n'
         '    "//components/password_manager/core/browser/import:importer",\n'
+        '    "//components/password_manager/core/browser/ui:credential_ui_entry",\n'
+        '    "//components/user_data_importer/common",\n'
         '    "//components/user_data_importer/content",\n'
         '    "//components/user_data_importer/utility:bookmarks",\n'
         '    "//components/sessions",\n'
@@ -425,8 +442,9 @@ def plan(source):
         '    "//components/os_crypt/async/browser",\n    "//components/os_crypt/async/common",\n'
         '    "//components/prefs",\n    "//components/proxy_config",\n'
         '    "//components/url_formatter",\n    "//components/zoom",\n    "//net",\n'
-        '    "//components/viz/common",\n    "//components/browser_apis/tab_strip",\n'
-        '    "//services/network/public/cpp",\n    "//skia",\n    "//ui/gfx/codec",\n    "//ui/native_theme",')
+        '    "//components/viz/common",\n    "//components/browser_apis/tab_strip/types",\n'
+        '    "//services/network/public/cpp",\n    "//skia",\n    "//ui/gfx",\n    "//ui/gfx/codec",\n    "//ui/native_theme",\n'
+        '    "//third_party/blink/public/mojom:mojom_platform",')
     writes[name] = text.encode()
     name = native_dir + "webui_browser_ui.cc"
     text = replace_once(originals[name], '#include <array>',
@@ -568,6 +586,14 @@ def plan(source):
         '    aruni_command_line->AppendSwitchASCII(::switches::kDeadlineToSynchronizeSurfaces, "1");\n'
         '  }\n')
     writes[client] = client_text.encode()
+    name = "chrome/browser/BUILD.gn"
+    writes[name] = replace_once(originals[name],
+        '      "//chrome/browser/ui/webui_browser",\n'
+        '      "//chrome/browser/web_applications",\n',
+        '      "//chrome/browser/ui/webui_browser",\n'
+        '      "//chrome/browser/ui/webui_browser:aruni_hooks",\n'
+        '      "//components/viz/common",\n'
+        '      "//chrome/browser/web_applications",\n').encode()
     name = "chrome/common/chrome_features.cc"
     writes[name] = replace_once(originals[name],
         'BASE_FEATURE(kWebium, base::FEATURE_DISABLED_BY_DEFAULT);',
@@ -674,7 +700,9 @@ def plan(source):
         '#endif')
     writes[name] = text.encode()
     name = "chrome/browser/net/proxy_config_monitor.h"
-    text = replace_once(originals[name], "#include <memory>", "#include <memory>\n#include <optional>")
+    text = originals[name]
+    if '#include <optional>' not in text:
+        text = replace_once(text, "#include <memory>", "#include <memory>\n#include <optional>")
     text = replace_once(text, '#include "net/proxy_resolution/proxy_config_service.h"',
         '#include "net/proxy_resolution/proxy_config_service.h"\n'
         '#include "net/proxy_resolution/proxy_config_with_annotation.h"')
@@ -756,6 +784,7 @@ void ProxyConfigMonitor::SetAruniProxyConfig(
     text = replace_once(originals[name], home_impl, home_impl +
         '\n  if (is_win) {\n'
         '    sources += [ "aruni_home_handler.cc", "aruni_home_handler.h" ]\n'
+        '    libs = [ "windowsapp.lib" ]\n'
         '  }')
     home_deps = '    "//chrome/browser/resources/new_tab_shared:resources",'
     text = replace_once(text, home_deps, home_deps +
@@ -884,6 +913,11 @@ void ProxyConfigMonitor::SetAruniProxyConfig(
         '    return prompt;\n'
         '  }\n')
     writes[name] = text.encode()
+    name = "chrome/browser/ui/views/permissions/BUILD.gn"
+    writes[name] = replace_once(originals[name],
+        '      "//chrome/browser/ui/webui:webui_util",\n',
+        '      "//chrome/browser/ui/webui:webui_util",\n'
+        '      "//chrome/browser/ui/webui_browser:aruni_hooks",\n').encode()
     name = native_dir + "webui_browser_client_view.cc"
     writes[name] = replace_once(originals[name],
         'int WebUIBrowserClientView::NonClientHitTest(const gfx::Point& point) {\n',
@@ -917,8 +951,10 @@ void ProxyConfigMonitor::SetAruniProxyConfig(
         '  return u"Aruni";\n').encode()
     # Aruni has its own onboarding; never show Chromium's sign-in intro.
     name = "chrome/browser/ui/startup/first_run_service.cc"
-    text = replace_once(originals[name], '#include "base/no_destructor.h"\n',
-        '#include "base/no_destructor.h"\n#include "build/build_config.h"\n')
+    text = originals[name]
+    if '#include "build/build_config.h"' not in text:
+        text = replace_once(text, '#include "base/no_destructor.h"\n',
+            '#include "base/no_destructor.h"\n#include "build/build_config.h"\n')
     text = replace_once(text, 'bool IsFirstRunEligibleProcess() {\n',
         'bool IsFirstRunEligibleProcess() {\n'
         '#if BUILDFLAG(IS_WIN)\n'
@@ -1120,7 +1156,7 @@ def prepare(source, check=False):
     writes = plan(source)  # Verify every anchor before changing any source.
     report = {
         "stage": "source-overlay-only",
-        "chromium": json.loads((HERE / "source-lock.json").read_text())["chromium"],
+        "chromium": json.loads((HERE / "source-lock.json").read_text(encoding="utf-8"))["chromium"],
         "files": {name: digest(data) for name, data in sorted(writes.items())},
         "reference_ui": {p.relative_to(ROOT / "ui").as_posix(): digest(p.read_bytes())
                          for p in sorted((ROOT / "ui").rglob("*")) if p.is_file()},
@@ -1134,7 +1170,7 @@ def prepare(source, check=False):
             if destination.is_file() and destination.read_bytes() == data:
                 continue
             destination.write_bytes(data)
-        (source / "ARUNI-SOURCE.json").write_text(json.dumps(report, indent=2) + "\n")
+        (source / "ARUNI-SOURCE.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
 
 

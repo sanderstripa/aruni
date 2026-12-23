@@ -1,5 +1,7 @@
 #include "chrome/browser/ui/webui_browser/aruni_mcp_host.h"
 
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -20,9 +22,11 @@
 #include "chrome/browser/profiles/profiles_state.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
+#include "chrome/browser/ui/webui_browser/aruni_mcp_audit.h"
 #include "chrome/browser/ui/webui_browser/aruni_mcp_policy.h"
 #include "chrome/browser/ui/webui_browser/aruni_mcp_server.h"
 #include "components/prefs/pref_service.h"
+#include "components/prefs/scoped_user_pref_update.h"
 #include "crypto/sha2.h"
 
 namespace aruni {
@@ -35,6 +39,7 @@ struct HostState {
   std::string login_url;
   std::vector<McpStateCallback> observers;
   bool started = false;
+  std::string client_name = "unknown";
 };
 
 HostState& State() {
@@ -109,6 +114,52 @@ Profile* FindAiProfile() {
   return nullptr;
 }
 
+mcp::AllowlistEntry EntryFromDict(const base::DictValue& dict) {
+  mcp::AllowlistEntry entry;
+  if (const auto* host = dict.FindString("host")) {
+    entry.host = mcp::CanonicalHost(*host);
+  }
+  if (const auto* scheme = dict.FindString("scheme")) {
+    entry.scheme = *scheme;
+  }
+  entry.port = dict.FindInt("port").value_or(0);
+  entry.include_subdomains = dict.FindBool("includeSubdomains").value_or(false);
+  if (const auto* level = dict.FindString("level")) {
+    entry.level = *level == "act" ? "act" : "read";
+  }
+  return entry;
+}
+
+base::DictValue EntryToDict(const mcp::AllowlistEntry& entry) {
+  base::DictValue dict;
+  dict.Set("host", entry.host);
+  dict.Set("scheme", entry.scheme);
+  dict.Set("port", entry.port);
+  dict.Set("includeSubdomains", entry.include_subdomains);
+  dict.Set("level", entry.level);
+  return dict;
+}
+
+bool SameEntry(const mcp::AllowlistEntry& left, const mcp::AllowlistEntry& right) {
+  return left.host == right.host && left.scheme == right.scheme && left.port == right.port &&
+         left.include_subdomains == right.include_subdomains;
+}
+
+base::DictValue OwnerDenied(std::string error) {
+  base::DictValue result;
+  result.Set("ok", false);
+  result.Set("error", std::move(error));
+  return result;
+}
+
+bool RequireOwner(Profile* caller, base::DictValue* result, std::string error) {
+  if (!mcp::OwnerMayChangeMcpRights(IsAiProfile(caller))) {
+    *result = OwnerDenied(std::move(error));
+    return false;
+  }
+  return true;
+}
+
 void MarkAiProfile(Profile* profile) {
   if (!profile) {
     return;
@@ -154,6 +205,52 @@ int McpBoundPort() {
   return State().server && State().server->listening() ? State().server->port() : 0;
 }
 
+mcp::SitePolicy CurrentMcpSitePolicy() {
+  mcp::SitePolicy policy;
+  auto* prefs = LocalState();
+  if (!prefs) {
+    return policy;
+  }
+  policy.allowlist_enabled = prefs->GetBoolean(mcp::kAllowlistEnabledPref);
+  for (const auto& item : prefs->GetList(mcp::kAllowlistPref)) {
+    if (!item.is_dict()) {
+      continue;
+    }
+    auto entry = EntryFromDict(item.GetDict());
+    if (!entry.host.empty()) {
+      policy.entries.push_back(std::move(entry));
+    }
+  }
+  return policy;
+}
+
+std::vector<std::string> CurrentMcpDisabledTools() {
+  std::vector<std::string> disabled;
+  auto* prefs = LocalState();
+  if (!prefs) {
+    return disabled;
+  }
+  const auto& tools = prefs->GetDict(mcp::kToolsPref);
+  for (const auto name : mcp::Stage1Tools()) {
+    if (tools.FindBool(name).has_value() && !tools.FindBool(name).value()) {
+      disabled.emplace_back(name);
+    }
+  }
+  return disabled;
+}
+
+bool McpToolEnabled(std::string_view name) {
+  return mcp::ToolEnabled(name, CurrentMcpDisabledTools());
+}
+
+void SetCurrentMcpClientName(std::string name) {
+  State().client_name = mcp::SanitizeAuditClient(name);
+}
+
+std::string CurrentMcpClientName() {
+  return State().client_name.empty() ? "unknown" : State().client_name;
+}
+
 void EnsureMcpHostStarted() {
   auto& state = State();
   if (state.started) {
@@ -164,6 +261,9 @@ void EnsureMcpHostStarted() {
   if (auto* prefs = LocalState()) {
     if (prefs->GetInteger(mcp::kMcpPortPref) <= 0) {
       prefs->SetInteger(mcp::kMcpPortPref, mcp::kDefaultPort);
+    }
+    if (!prefs->HasPrefPath(mcp::kAllowlistEnabledPref)) {
+      prefs->SetBoolean(mcp::kAllowlistEnabledPref, true);
     }
   }
   ApplyListenState();
@@ -202,7 +302,28 @@ base::DictValue McpSettingsSnapshot() {
     result.Set("bridgePath",
                exe_dir.Append(FILE_PATH_LITERAL("aruni-mcp-bridge.exe")).AsUTF8Unsafe());
   }
-  result.Set("navigatePolicy", "unrestricted-http-in-ai-profile");
+  const auto policy = CurrentMcpSitePolicy();
+  result.Set("allowlistEnabled", policy.allowlist_enabled);
+  result.Set("navigatePolicy", policy.allowlist_enabled ? "allowlist-deny-by-default"
+                                                        : "unrestricted-http-in-ai-profile");
+  base::ListValue entries;
+  for (const auto& entry : policy.entries) {
+    entries.Append(EntryToDict(entry));
+  }
+  result.Set("allowlist", std::move(entries));
+  base::DictValue tools;
+  const auto disabled = CurrentMcpDisabledTools();
+  for (const auto name : mcp::Stage1Tools()) {
+    bool enabled = true;
+    for (const auto& item : disabled) {
+      if (item == name) {
+        enabled = false;
+      }
+    }
+    tools.Set(name, enabled);
+  }
+  result.Set("tools", std::move(tools));
+  result.Set("auditRetentionDays", mcp::kAuditRetentionDays);
   return result;
 }
 
@@ -289,6 +410,163 @@ base::DictValue OpenAiProfileWindow(Profile* caller) {
   result.Set("ok", true);
   result.Merge(McpSettingsSnapshot());
   return result;
+}
+
+base::DictValue SetMcpAllowlistEnabled(Profile* caller, bool enabled) {
+  base::DictValue result;
+  if (!RequireOwner(caller, &result, "The AI profile cannot change the site allowlist")) {
+    return result;
+  }
+  auto* prefs = LocalState();
+  if (!prefs) {
+    return OwnerDenied("Local state is unavailable");
+  }
+  prefs->SetBoolean(mcp::kAllowlistEnabledPref, enabled);
+  result.Set("ok", true);
+  result.Merge(McpSettingsSnapshot());
+  Notify();
+  return result;
+}
+
+base::DictValue AddMcpAllowlistEntry(Profile* caller, const base::DictValue& payload) {
+  base::DictValue result;
+  if (!RequireOwner(caller, &result, "The AI profile cannot change the site allowlist")) {
+    return result;
+  }
+  auto* prefs = LocalState();
+  if (!prefs) {
+    return OwnerDenied("Local state is unavailable");
+  }
+  const auto* input = payload.FindString("input");
+  mcp::AllowlistEntry entry;
+  std::string error;
+  if (!input || !mcp::ParseAllowlistInput(*input,
+                                          payload.FindBool("includeSubdomains").value_or(false),
+                                          payload.FindString("level") ? *payload.FindString("level")
+                                                                      : "read",
+                                          &entry, &error)) {
+    return OwnerDenied("Invalid allowlist entry");
+  }
+  ScopedListPrefUpdate update(prefs, mcp::kAllowlistPref);
+  for (const auto& item : update.Get()) {
+    if (item.is_dict() && SameEntry(EntryFromDict(item.GetDict()), entry)) {
+      return OwnerDenied("This site is already on the allowlist");
+    }
+  }
+  update->Append(EntryToDict(entry));
+  result.Set("ok", true);
+  result.Merge(McpSettingsSnapshot());
+  Notify();
+  return result;
+}
+
+base::DictValue UpdateMcpAllowlistEntry(Profile* caller, const base::DictValue& payload) {
+  base::DictValue result;
+  if (!RequireOwner(caller, &result, "The AI profile cannot change the site allowlist")) {
+    return result;
+  }
+  auto* prefs = LocalState();
+  if (!prefs) {
+    return OwnerDenied("Local state is unavailable");
+  }
+  const auto target = EntryFromDict(payload);
+  const auto* level = payload.FindString("level");
+  if (target.host.empty() || !level || (*level != "read" && *level != "act")) {
+    return OwnerDenied("Invalid allowlist entry");
+  }
+  ScopedListPrefUpdate update(prefs, mcp::kAllowlistPref);
+  bool found = false;
+  for (auto& item : update.Get()) {
+    if (!item.is_dict()) {
+      continue;
+    }
+    auto entry = EntryFromDict(item.GetDict());
+    if (!SameEntry(entry, target)) {
+      continue;
+    }
+    item.GetDict().Set("level", *level);
+    if (payload.FindBool("includeSubdomains").has_value()) {
+      item.GetDict().Set("includeSubdomains", payload.FindBool("includeSubdomains").value());
+    }
+    found = true;
+    break;
+  }
+  if (!found) {
+    return OwnerDenied("Allowlist entry was not found");
+  }
+  result.Set("ok", true);
+  result.Merge(McpSettingsSnapshot());
+  Notify();
+  return result;
+}
+
+base::DictValue RemoveMcpAllowlistEntry(Profile* caller, const base::DictValue& payload) {
+  base::DictValue result;
+  if (!RequireOwner(caller, &result, "The AI profile cannot change the site allowlist")) {
+    return result;
+  }
+  auto* prefs = LocalState();
+  if (!prefs) {
+    return OwnerDenied("Local state is unavailable");
+  }
+  const auto target = EntryFromDict(payload);
+  ScopedListPrefUpdate update(prefs, mcp::kAllowlistPref);
+  update->EraseIf([&](const base::Value& item) {
+    return item.is_dict() && SameEntry(EntryFromDict(item.GetDict()), target);
+  });
+  result.Set("ok", true);
+  result.Merge(McpSettingsSnapshot());
+  Notify();
+  return result;
+}
+
+base::DictValue SetMcpToolEnabled(Profile* caller, std::string_view tool, bool enabled) {
+  base::DictValue result;
+  if (!RequireOwner(caller, &result, "The AI profile cannot change MCP tool rights")) {
+    return result;
+  }
+  if (!mcp::IsStage1Tool(tool)) {
+    return OwnerDenied("Unknown tool");
+  }
+  auto* prefs = LocalState();
+  if (!prefs) {
+    return OwnerDenied("Local state is unavailable");
+  }
+  ScopedDictPrefUpdate update(prefs, mcp::kToolsPref);
+  update->Set(tool, enabled);
+  result.Set("ok", true);
+  result.Merge(McpSettingsSnapshot());
+  Notify();
+  return result;
+}
+
+base::DictValue QueryMcpAuditForOwner(Profile* caller, const base::DictValue& filter) {
+  base::DictValue result;
+  if (!RequireOwner(caller, &result, "The AI profile cannot read the audit log")) {
+    return result;
+  }
+  const auto* day = filter.FindString("day");
+  const auto* site = filter.FindString("site");
+  return QueryMcpAudit(day ? *day : "", site ? *site : "");
+}
+
+base::DictValue ExportMcpAuditForOwner(Profile* caller, const base::DictValue& filter) {
+  base::DictValue result;
+  if (!RequireOwner(caller, &result, "The AI profile cannot export the audit log")) {
+    return result;
+  }
+  const auto* format = filter.FindString("format");
+  const auto* day = filter.FindString("day");
+  const auto* site = filter.FindString("site");
+  return ExportMcpAudit(format ? *format : "json", day ? *day : "", site ? *site : "");
+}
+
+base::DictValue ClearMcpAuditForOwner(Profile* caller) {
+  base::DictValue result;
+  if (!RequireOwner(caller, &result, "The AI profile cannot clear the audit log")) {
+    return result;
+  }
+  return ClearMcpAudit();
 }
 
 void StopMcpFromOwner(Profile* caller) {

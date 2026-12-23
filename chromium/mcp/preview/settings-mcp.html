@@ -11,20 +11,23 @@
     .preview-shell { max-width: 920px; margin: auto; height: auto; max-height: none; }
     .preview-shell .settings-content { overflow: visible; }
     .mcp-panel { display: grid; gap: 14px; }
-    .mcp-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    .mcp-endpoint, .mcp-snippet pre { display: block; padding: 10px 12px; background: var(--field); border: 1px solid var(--line); border-radius: 8px; overflow: auto; font: var(--type-settingsCaption); }
-    .mcp-snippet { display: grid; gap: 8px; }
-    .mcp-snippet-head { display: flex; justify-content: space-between; align-items: center; }
-    .mcp-key { font: var(--type-settingsCaption); color: var(--muted); }
   </style>
 </head>
 <body>
   <main class="settings-shell preview-shell" data-view="section">
     <header class="settings-header"><h1 id="title">MCP</h1></header>
     <section class="settings-content">
-      <div class="card">
+      <div class="card" id="connectionCard">
         <h3 id="group">Подключение</h3>
         <div class="row long mcp-panel" id="panel"></div>
+      </div>
+      <div class="card" id="allowCard">
+        <h3 id="allowGroup">Сайты и инструменты</h3>
+        <div class="row long mcp-panel" id="allowPanel"></div>
+      </div>
+      <div class="card" id="auditCard">
+        <h3 id="auditGroup">Журнал</h3>
+        <div class="row long mcp-panel" id="auditPanel"></div>
       </div>
     </section>
   </main>
@@ -32,29 +35,60 @@
     const params = new URLSearchParams(location.search);
     const theme = params.get('theme') || 'light';
     const lang = params.get('lang') || 'ru';
+    const view = params.get('view') || 'all';
     document.body.dataset.theme = theme;
     document.documentElement.lang = lang;
     const en = lang === 'en';
     document.getElementById('title').textContent = 'MCP';
     document.getElementById('group').textContent = en ? 'Connection' : 'Подключение';
+    document.getElementById('allowGroup').textContent = en ? 'Sites and tools' : 'Сайты и инструменты';
+    document.getElementById('auditGroup').textContent = en ? 'Audit log' : 'Журнал';
+    if (view === 'allowlist') {
+      document.getElementById('connectionCard').hidden = true;
+      document.getElementById('auditCard').hidden = true;
+    }
+    if (view === 'audit') {
+      document.getElementById('connectionCard').hidden = true;
+      document.getElementById('allowCard').hidden = true;
+    }
+    const state = {
+      enabled: false,
+      listening: false,
+      hasKey: false,
+      endpoint: 'http://127.0.0.1:17321/mcp',
+      protocol: '2026-07-28',
+      allowlistEnabled: true,
+      allowlist: [
+        {host: 'example.com', scheme: '', port: 0, includeSubdomains: true, level: 'read'},
+        {host: 'docs.example.org', scheme: 'https', port: 0, includeSubdomains: false, level: 'act'},
+      ],
+      tools: {tabs_list: true, tab_open: true, tab_close: true, navigate: true, page_read: true, screenshot: false},
+      bridgePath: 'C:\\Users\\<user>\\AppData\\Local\\Programs\\Aruni\\aruni-mcp-bridge.exe',
+    };
+    const rows = [
+      {time: '2026-12-23T14:02:11Z', client: 'Hermes', tool: 'navigate', site: 'https://evil.test', result: 'blocked', ownerDecision: 'blocked-by-allowlist'},
+      {time: '2026-12-23T14:01:44Z', client: 'Hermes', tool: 'page_read', site: 'https://example.com', result: 'ok', ownerDecision: 'n/a'},
+      {time: '2026-12-23T13:58:02Z', client: 'Cursor', tool: 'screenshot', site: 'https://example.com', result: 'ok', ownerDecision: 'n/a'},
+    ];
     window.aruniSettings = {
       el(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; },
       t(ru, english) { return en ? english : ru; },
       button(text, fn) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = fn; return b; },
-      invoke: async () => ({
-        enabled: false,
-        listening: false,
-        hasKey: false,
-        endpoint: 'http://127.0.0.1:17321/mcp',
-        protocol: '2026-07-28',
-        bridgePath: 'C:\\Users\\<user>\\AppData\\Local\\Programs\\Aruni\\aruni-mcp-bridge.exe',
-      }),
+      invoke: async (action, payload) => {
+        if (action === 'mcp.get') return state;
+        if (action === 'mcp.auditQuery') return {ok: true, rows};
+        if (action === 'mcp.auditExport') return {ok: true, filename: 'aruni-mcp-audit.json', mimeType: 'application/json', body: '[]'};
+        if (action === 'mcp.auditClear') return {ok: true};
+        return {...state, ok: true};
+      },
       report() {},
     };
   </script>
   <script src="../../../ui/settings-mcp.js"></script>
   <script>
     window.aruniMcpSettings.render(document.getElementById('panel'));
+    window.aruniMcpSettings.renderAllowlist(document.getElementById('allowPanel'));
+    window.aruniMcpSettings.renderAudit(document.getElementById('auditPanel'));
   </script>
 </body>
 </html>

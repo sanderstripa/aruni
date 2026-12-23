@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <string>
+#include <vector>
 
 namespace aruni::mcp {
 namespace {
@@ -21,6 +23,224 @@ bool StartsWith(std::string_view value, std::string_view prefix) {
 
 bool HostIsLoopback(std::string_view host) {
   return host == "127.0.0.1" || host == "localhost" || host == "[::1]" || host == "::1";
+}
+
+bool IsHex(char c) {
+  return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+}
+
+int HexValue(char c) {
+  if (c >= '0' && c <= '9') {
+    return c - '0';
+  }
+  if (c >= 'a' && c <= 'f') {
+    return c - 'a' + 10;
+  }
+  return c - 'A' + 10;
+}
+
+std::string PercentDecode(std::string_view value) {
+  std::string out;
+  out.reserve(value.size());
+  for (size_t i = 0; i < value.size(); ++i) {
+    if (value[i] == '%' && i + 2 < value.size() && IsHex(value[i + 1]) && IsHex(value[i + 2])) {
+      out.push_back(static_cast<char>((HexValue(value[i + 1]) << 4) | HexValue(value[i + 2])));
+      i += 2;
+    } else {
+      out.push_back(value[i]);
+    }
+  }
+  return out;
+}
+
+bool DecodeUtf8(std::string_view input, std::vector<uint32_t>* out) {
+  out->clear();
+  size_t i = 0;
+  while (i < input.size()) {
+    const unsigned char c = static_cast<unsigned char>(input[i]);
+    uint32_t cp = 0;
+    size_t need = 0;
+    if (c < 0x80) {
+      cp = c;
+      need = 0;
+    } else if ((c & 0xE0) == 0xC0) {
+      cp = c & 0x1F;
+      need = 1;
+    } else if ((c & 0xF0) == 0xE0) {
+      cp = c & 0x0F;
+      need = 2;
+    } else if ((c & 0xF8) == 0xF0) {
+      cp = c & 0x07;
+      need = 3;
+    } else {
+      return false;
+    }
+    if (i + need >= input.size()) {
+      return false;
+    }
+    for (size_t j = 1; j <= need; ++j) {
+      const unsigned char n = static_cast<unsigned char>(input[i + j]);
+      if ((n & 0xC0) != 0x80) {
+        return false;
+      }
+      cp = (cp << 6) | (n & 0x3F);
+    }
+    out->push_back(cp);
+    i += need + 1;
+  }
+  return true;
+}
+
+constexpr int kPunyBase = 36;
+constexpr int kPunyTmin = 1;
+constexpr int kPunyTmax = 26;
+constexpr int kPunySkew = 38;
+constexpr int kPunyDamp = 700;
+constexpr uint32_t kPunyInitialBias = 72;
+constexpr uint32_t kPunyInitialN = 128;
+
+int PunyAdapt(int delta, int num_points, bool first) {
+  delta = first ? delta / kPunyDamp : delta / 2;
+  delta += delta / num_points;
+  int k = 0;
+  while (delta > ((kPunyBase - kPunyTmin) * kPunyTmax) / 2) {
+    delta /= (kPunyBase - kPunyTmin);
+    k += kPunyBase;
+  }
+  return k + (((kPunyBase - kPunyTmin + 1) * delta) / (delta + kPunySkew));
+}
+
+char PunyDigit(int value) {
+  return static_cast<char>(value < 26 ? 'a' + value : '0' + (value - 26));
+}
+
+bool PunycodeEncode(const std::vector<uint32_t>& input, std::string* output) {
+  output->clear();
+  uint32_t n = kPunyInitialN;
+  int delta = 0;
+  int bias = static_cast<int>(kPunyInitialBias);
+  size_t handled = 0;
+  for (uint32_t cp : input) {
+    if (cp < 0x80) {
+      output->push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(cp))));
+      ++handled;
+    }
+  }
+  const size_t basic = handled;
+  if (basic > 0) {
+    output->push_back('-');
+  }
+  while (handled < input.size()) {
+    uint32_t m = 0x10FFFF;
+    for (uint32_t cp : input) {
+      if (cp >= n && cp < m) {
+        m = cp;
+      }
+    }
+    if (m == 0x10FFFF) {
+      return false;
+    }
+    delta += static_cast<int>((m - n) * (handled + 1));
+    n = m;
+    for (uint32_t cp : input) {
+      if (cp < n) {
+        ++delta;
+      }
+      if (cp != n) {
+        continue;
+      }
+      int q = delta;
+      for (int k = kPunyBase;; k += kPunyBase) {
+        const int t = k <= bias ? kPunyTmin : (k >= bias + kPunyTmax ? kPunyTmax : k - bias);
+        if (q < t) {
+          break;
+        }
+        output->push_back(PunyDigit(t + ((q - t) % (kPunyBase - t))));
+        q = (q - t) / (kPunyBase - t);
+      }
+      output->push_back(PunyDigit(q));
+      bias = PunyAdapt(delta, static_cast<int>(handled + 1), handled == basic);
+      delta = 0;
+      ++handled;
+    }
+    ++delta;
+    ++n;
+  }
+  return true;
+}
+
+bool LabelToAscii(std::string_view label, std::string* out) {
+  bool ascii = true;
+  for (unsigned char c : label) {
+    if (c >= 0x80) {
+      ascii = false;
+      break;
+    }
+  }
+  if (ascii) {
+    *out = Lower(label);
+    return !out->empty();
+  }
+  std::vector<uint32_t> cps;
+  if (!DecodeUtf8(label, &cps) || cps.empty()) {
+    return false;
+  }
+  std::string encoded;
+  if (!PunycodeEncode(cps, &encoded) || encoded.empty()) {
+    return false;
+  }
+  *out = "xn--" + encoded;
+  return true;
+}
+
+int DefaultPort(std::string_view scheme) {
+  if (scheme == "https") {
+    return 443;
+  }
+  if (scheme == "http") {
+    return 80;
+  }
+  return 0;
+}
+
+bool ParsePort(std::string_view text, int* port) {
+  if (text.empty()) {
+    return false;
+  }
+  int value = 0;
+  for (char c : text) {
+    if (c < '0' || c > '9') {
+      return false;
+    }
+    value = value * 10 + (c - '0');
+    if (value > 65535) {
+      return false;
+    }
+  }
+  if (value <= 0) {
+    return false;
+  }
+  *port = value;
+  return true;
+}
+
+std::string MakeOrigin(std::string_view scheme, std::string_view host, int port) {
+  std::string origin(scheme);
+  origin.append("://");
+  origin.append(host);
+  if (port > 0 && port != DefaultPort(scheme)) {
+    origin.push_back(':');
+    origin.append(std::to_string(port));
+  }
+  return origin;
+}
+
+bool LooksLikeSecret(std::string_view text) {
+  const auto lower = Lower(text);
+  return lower.find("bearer ") != std::string::npos ||
+         lower.find("password") != std::string::npos ||
+         lower.find("cookie:") != std::string::npos ||
+         lower.find("authorization") != std::string::npos;
 }
 
 }  // namespace
@@ -81,7 +301,7 @@ bool IsForbiddenCapability(std::string_view name) {
       "password", "passwords", "cookie", "cookies", "cdp", "devtools",
       "debugger", "chrome.debugger", "storage", "localstorage",
       "sessionstorage", "history", "bookmark", "download", "click", "type",
-      "evaluate", "runtime.evaluate", "network.getcookies"};
+      "evaluate", "runtime.evaluate", "network.getcookies", "audit", "allowlist"};
   for (const auto blocked : kBlocked) {
     if (lower == blocked || lower.find(blocked) != std::string::npos) {
       return true;
@@ -94,28 +314,271 @@ std::vector<std::string_view> Stage1Tools() {
   return {"tabs_list", "tab_open", "tab_close", "navigate", "page_read", "screenshot"};
 }
 
-NavigateDecision EvaluateNavigate(std::string_view url, bool allowlist_enabled) {
-  const auto lower = Lower(url);
-  if (lower.find('@') != std::string::npos &&
-      (StartsWith(lower, "http://") || StartsWith(lower, "https://"))) {
-    const auto scheme = lower.find("://");
-    const auto rest = lower.substr(scheme + 3);
-    const auto slash = rest.find('/');
-    const auto authority = slash == std::string::npos ? rest : rest.substr(0, slash);
-    if (authority.find('@') != std::string::npos) {
-      return NavigateDecision::kDenyCredentials;
+std::string CanonicalHost(std::string_view host) {
+  std::string decoded = PercentDecode(host);
+  while (!decoded.empty() && decoded.back() == '.') {
+    decoded.pop_back();
+  }
+  if (decoded.empty()) {
+    return {};
+  }
+  if (decoded.front() == '[') {
+    return Lower(decoded);
+  }
+  std::string out;
+  size_t start = 0;
+  while (start <= decoded.size()) {
+    const auto dot = decoded.find('.', start);
+    const auto label = decoded.substr(start, dot == std::string::npos ? std::string::npos : dot - start);
+    std::string ascii;
+    if (!LabelToAscii(label, &ascii)) {
+      return {};
+    }
+    if (!out.empty()) {
+      out.push_back('.');
+    }
+    out.append(ascii);
+    if (dot == std::string::npos) {
+      break;
+    }
+    start = dot + 1;
+  }
+  return out;
+}
+
+ParsedUrl ParseHttpUrl(std::string_view url) {
+  ParsedUrl parsed;
+  if (url == "about:blank") {
+    parsed.ok = true;
+    parsed.scheme = "about";
+    parsed.origin = "about:blank";
+    return parsed;
+  }
+  const auto raw = std::string(url);
+  const auto scheme_end = raw.find("://");
+  if (scheme_end == std::string::npos) {
+    return parsed;
+  }
+  parsed.scheme = Lower(raw.substr(0, scheme_end));
+  if (parsed.scheme != "http" && parsed.scheme != "https") {
+    return parsed;
+  }
+  auto rest = std::string_view(raw).substr(scheme_end + 3);
+  const auto cut = rest.find_first_of("/?#");
+  auto authority = cut == std::string_view::npos ? rest : rest.substr(0, cut);
+  if (authority.find('@') != std::string_view::npos) {
+    parsed.credentials = true;
+    return parsed;
+  }
+  if (authority.find('\\') != std::string_view::npos) {
+    return parsed;
+  }
+  std::string_view host = authority;
+  int port = DefaultPort(parsed.scheme);
+  if (!authority.empty() && authority.front() == '[') {
+    const auto close = authority.find(']');
+    if (close == std::string_view::npos) {
+      return parsed;
+    }
+    host = authority.substr(0, close + 1);
+    if (close + 1 < authority.size()) {
+      if (authority[close + 1] != ':' || !ParsePort(authority.substr(close + 2), &port)) {
+        return parsed;
+      }
+    }
+  } else {
+    const auto colon = authority.rfind(':');
+    if (colon != std::string_view::npos) {
+      host = authority.substr(0, colon);
+      if (!ParsePort(authority.substr(colon + 1), &port)) {
+        return parsed;
+      }
     }
   }
-  if (!StartsWith(lower, "http://") && !StartsWith(lower, "https://") &&
-      lower != "about:blank") {
+  parsed.host = CanonicalHost(host);
+  if (parsed.host.empty()) {
+    return parsed;
+  }
+  parsed.port = port;
+  parsed.origin = MakeOrigin(parsed.scheme, parsed.host, parsed.port);
+  parsed.ok = true;
+  return parsed;
+}
+
+std::string OriginOnly(std::string_view url) {
+  const auto parsed = ParseHttpUrl(url);
+  return parsed.ok ? parsed.origin : std::string();
+}
+
+bool ParseAllowlistInput(std::string_view input,
+                         bool include_subdomains,
+                         std::string_view level,
+                         AllowlistEntry* out,
+                         std::string* error) {
+  auto text = std::string(input);
+  while (!text.empty() && std::isspace(static_cast<unsigned char>(text.front()))) {
+    text.erase(text.begin());
+  }
+  while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back()))) {
+    text.pop_back();
+  }
+  if (text.empty()) {
+    if (error) {
+      *error = "empty";
+    }
+    return false;
+  }
+  if (StartsWith(text, "*.")) {
+    include_subdomains = true;
+    text = text.substr(2);
+  }
+  std::string url = text;
+  if (text.find("://") == std::string::npos) {
+    url = "https://" + text;
+  }
+  const auto parsed = ParseHttpUrl(url);
+  if (!parsed.ok || parsed.credentials) {
+    if (error) {
+      *error = parsed.credentials ? "credentials" : "invalid";
+    }
+    return false;
+  }
+  const auto level_lower = Lower(level);
+  if (level_lower != "read" && level_lower != "act") {
+    if (error) {
+      *error = "level";
+    }
+    return false;
+  }
+  out->host = parsed.host;
+  out->scheme = text.find("://") == std::string::npos ? std::string() : parsed.scheme;
+  const bool explicit_port = text.find("://") != std::string::npos
+                                 ? (parsed.port != DefaultPort(parsed.scheme))
+                                 : (text.find(':') != std::string::npos && text.front() != '[');
+  if (text.front() == '[' || text.find("]:") != std::string::npos) {
+    out->port = parsed.port != DefaultPort(parsed.scheme) ? parsed.port : 0;
+  } else {
+    out->port = explicit_port ? parsed.port : 0;
+  }
+  if (text.find("://") == std::string::npos) {
+    const auto colon = text.rfind(':');
+    if (colon != std::string::npos && text.find(']') == std::string::npos) {
+      int port = 0;
+      if (ParsePort(text.substr(colon + 1), &port)) {
+        out->port = port;
+        out->host = CanonicalHost(text.substr(0, colon));
+      }
+    }
+  }
+  out->include_subdomains = include_subdomains;
+  out->level = level_lower;
+  return !out->host.empty();
+}
+
+bool HostMatches(const AllowlistEntry& entry, std::string_view host, int port,
+                 std::string_view scheme) {
+  if (!entry.scheme.empty() && entry.scheme != scheme) {
+    return false;
+  }
+  if (entry.port > 0 && entry.port != port) {
+    return false;
+  }
+  if (host == entry.host) {
+    return true;
+  }
+  if (!entry.include_subdomains) {
+    return false;
+  }
+  const std::string suffix = "." + entry.host;
+  return host.size() > suffix.size() &&
+         host.substr(host.size() - suffix.size()) == suffix;
+}
+
+const AllowlistEntry* FindAllowlistMatch(const SitePolicy& policy,
+                                         std::string_view url) {
+  const auto parsed = ParseHttpUrl(url);
+  if (!parsed.ok || parsed.scheme == "about") {
+    return nullptr;
+  }
+  const AllowlistEntry* best = nullptr;
+  for (const auto& entry : policy.entries) {
+    if (!HostMatches(entry, parsed.host, parsed.port, parsed.scheme)) {
+      continue;
+    }
+    if (!best || entry.host.size() > best->host.size()) {
+      best = &entry;
+    }
+  }
+  return best;
+}
+
+bool AllowlistAllows(std::string_view url, const SitePolicy& policy,
+                     AccessLevel needed) {
+  if (url == "about:blank") {
+    return true;
+  }
+  const auto parsed = ParseHttpUrl(url);
+  if (!parsed.ok || parsed.credentials) {
+    return false;
+  }
+  if (!policy.allowlist_enabled) {
+    return true;
+  }
+  const auto* match = FindAllowlistMatch(policy, url);
+  if (!match) {
+    return false;
+  }
+  if (needed == AccessLevel::kAct) {
+    return match->level == "act";
+  }
+  return match->level == "read" || match->level == "act";
+}
+
+NavigateDecision EvaluateNavigate(std::string_view url, const SitePolicy& policy,
+                                  AccessLevel needed) {
+  if (url == "about:blank") {
+    return NavigateDecision::kAllow;
+  }
+  const auto parsed = ParseHttpUrl(url);
+  if (parsed.credentials) {
+    return NavigateDecision::kDenyCredentials;
+  }
+  const auto lower = Lower(url);
+  if (!StartsWith(lower, "http://") && !StartsWith(lower, "https://")) {
     return NavigateDecision::kDenyScheme;
   }
-  // Later stages replace this with the owner site allowlist. Stage 1 keeps the
-  // hook and leaves navigation unrestricted inside the AI profile.
-  if (allowlist_enabled) {
-    return NavigateDecision::kDenyHook;
+  if (!parsed.ok) {
+    return NavigateDecision::kDenyInvalid;
+  }
+  if (!AllowlistAllows(url, policy, needed)) {
+    return NavigateDecision::kDenyAllowlist;
   }
   return NavigateDecision::kAllow;
+}
+
+NavigateDecision EvaluateNavigate(std::string_view url, bool allowlist_enabled) {
+  SitePolicy policy;
+  policy.allowlist_enabled = allowlist_enabled;
+  return EvaluateNavigate(url, policy, AccessLevel::kRead);
+}
+
+bool ToolEnabled(std::string_view name, const std::vector<std::string>& disabled_tools) {
+  if (!IsStage1Tool(name) || IsForbiddenCapability(name)) {
+    return false;
+  }
+  for (const auto& tool : disabled_tools) {
+    if (tool == name) {
+      return false;
+    }
+  }
+  return true;
+}
+
+AccessLevel RequiredLevelForTool(std::string_view name) {
+  if (name == "click" || name == "type" || name == "download" || name == "upload") {
+    return AccessLevel::kAct;
+  }
+  return AccessLevel::kRead;
 }
 
 bool LooksLikeLoginPage(bool has_password_field,
@@ -173,6 +636,76 @@ std::string RedactSecrets(std::string_view text) {
     }
   }
   return out;
+}
+
+std::string SanitizeAuditClient(std::string_view name) {
+  std::string out;
+  for (unsigned char c : name) {
+    if (std::isalnum(c) || c == ' ' || c == '.' || c == '_' || c == '-' || c == '/') {
+      out.push_back(static_cast<char>(c));
+    }
+    if (out.size() >= 80) {
+      break;
+    }
+  }
+  if (out.empty() || LooksLikeSecret(out)) {
+    return "unknown";
+  }
+  return out;
+}
+
+std::string SanitizeAuditSite(std::string_view url_or_origin) {
+  if (url_or_origin.empty() || url_or_origin == "about:blank") {
+    return std::string(url_or_origin);
+  }
+  auto origin = OriginOnly(url_or_origin);
+  if (origin.empty()) {
+    const auto parsed = ParseHttpUrl(std::string("https://") + std::string(url_or_origin));
+    origin = parsed.ok ? parsed.host : std::string();
+  }
+  if (LooksLikeSecret(origin)) {
+    return {};
+  }
+  return origin;
+}
+
+bool AuditResultAllowed(std::string_view result) {
+  return result == "ok" || result == "blocked" || result == "error" ||
+         result == "login_required" || result == "stopped";
+}
+
+bool AuditRecordLooksSafe(std::string_view client,
+                          std::string_view tool,
+                          std::string_view site,
+                          std::string_view result,
+                          std::string_view owner_decision) {
+  if (!AuditResultAllowed(result) || LooksLikeSecret(client) || LooksLikeSecret(tool) ||
+      LooksLikeSecret(site) || LooksLikeSecret(owner_decision)) {
+    return false;
+  }
+  if (site.find('/') != std::string_view::npos && site != "about:blank") {
+    // Origins contain "://", never a path slash after the host.
+    const auto scheme = site.find("://");
+    if (scheme == std::string_view::npos) {
+      return false;
+    }
+    if (site.find('/', scheme + 3) != std::string_view::npos) {
+      return false;
+    }
+  }
+  if (site.find('?') != std::string_view::npos || site.find('#') != std::string_view::npos ||
+      site.find('@') != std::string_view::npos) {
+    return false;
+  }
+  return true;
+}
+
+std::int64_t AuditCutoffUnix(std::int64_t now_unix, int retention_days) {
+  return now_unix - static_cast<std::int64_t>(retention_days) * 24 * 60 * 60;
+}
+
+bool AuditEntryExpired(std::int64_t entry_unix, std::int64_t now_unix, int retention_days) {
+  return entry_unix < AuditCutoffUnix(now_unix, retention_days);
 }
 
 }  // namespace aruni::mcp

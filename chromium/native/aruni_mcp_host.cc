@@ -122,6 +122,14 @@ void MarkAiProfile(Profile* profile) {
     if (auto* entry = manager->GetProfileAttributesStorage().GetProfileAttributesWithPath(
             profile->GetPath())) {
       entry->SetLocalProfileName(u"AI-профиль", false);
+      // Hidden creation marks a profile omitted. The owner asked for the AI
+      // profile to appear in the regular profile list.
+      if (entry->IsOmitted()) {
+        entry->SetIsOmitted(false);
+      }
+      if (entry->IsEphemeral()) {
+        entry->SetIsEphemeral(false);
+      }
     }
   }
 }
@@ -364,7 +372,7 @@ void EnsureAiProfileWindow(base::OnceCallback<void(BrowserWindowInterface*)> don
   ProfileManager::CreateMultiProfileAsync(
       u"AI-профиль",
       manager->GetProfileAttributesStorage().ChooseAvatarIconIndexForNewProfile(),
-      /*is_hidden=*/true,
+      /*is_hidden=*/false,
       base::BindOnce(
           [](base::OnceCallback<void(BrowserWindowInterface*)> done, Profile* profile) {
             if (!profile) {

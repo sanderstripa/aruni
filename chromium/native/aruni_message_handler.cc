@@ -1799,18 +1799,15 @@ base::DictValue AruniMessageHandler::Snapshot() const {
         continue;
       }
       const auto path = entry->GetPath();
-      if (g_browser_process->local_state() &&
-          path.AsUTF8Unsafe() ==
-              g_browser_process->local_state()->GetString("aruni.mcp.ai_profile_path")) {
-        continue;
-      }
-      if (auto* loaded = g_browser_process->profile_manager()->GetProfileByPath(path);
-          aruni::IsAiProfile(loaded)) {
-        continue;
-      }
+      const bool ai_profile =
+          (g_browser_process->local_state() &&
+           path.AsUTF8Unsafe() ==
+               g_browser_process->local_state()->GetString("aruni.mcp.ai_profile_path")) ||
+          aruni::IsAiProfile(g_browser_process->profile_manager()->GetProfileByPath(path));
       base::DictValue row;
       row.Set("id", path.BaseName().AsUTF8Unsafe());
-      row.Set("name", base::UTF16ToUTF8(entry->GetName()));
+      row.Set("name", ai_profile ? "AI-профиль" : base::UTF16ToUTF8(entry->GetName()));
+      row.Set("aiProfile", ai_profile);
       row.Set("active", path == active_path);
       profiles.Append(std::move(row));
     }

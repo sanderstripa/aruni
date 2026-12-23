@@ -195,6 +195,14 @@ class SettingsSnippetTests(unittest.TestCase):
         self.assertIn("Сервер не запущен: MCP выключен или ключ не выпущен.", source)
         self.assertIn("revoke.disabled = !state.hasKey", source)
 
+    def test_ai_profile_is_listed_and_not_created_hidden(self):
+        handler = (HERE / "native" / "aruni_message_handler.cc").read_text(encoding="utf-8")
+        host = (HERE / "native" / "aruni_mcp_host.cc").read_text(encoding="utf-8")
+        self.assertNotIn("aruni.mcp.ai_profile_path\")) {\n        continue;", handler)
+        self.assertIn('row.Set("name", ai_profile ? "AI-профиль"', handler)
+        self.assertIn("/*is_hidden=*/false", host)
+        self.assertNotIn("/*is_hidden=*/true", host)
+
 
 if __name__ == "__main__":
     unittest.main()

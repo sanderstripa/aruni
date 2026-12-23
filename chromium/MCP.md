@@ -10,6 +10,10 @@ any MCP client) talks to the browser. Enforcement lives in browser code.
 * Only the owner can turn MCP on, issue a key, or revoke a key.
 * The AI profile cannot change those rights, read passwords, or clear a log.
 * Page content returned to the agent is untrusted data.
+* The AI profile appears in the regular profile list as «AI-профиль».
+  Opening it from the switcher does not turn MCP on. Its windows keep the
+  orange frame and the «Стоп» button. Its cookies, history and downloads stay
+  separate from the other profiles.
 
 ## Transport
 

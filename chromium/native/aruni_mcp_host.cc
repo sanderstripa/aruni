@@ -3,9 +3,11 @@
 #include <utility>
 #include <vector>
 
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
+#include "base/path_service.h"
 #include "base/rand_util.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -187,6 +189,11 @@ base::DictValue McpSettingsSnapshot() {
   result.Set("aiProfileReady", FindAiProfile() != nullptr);
   result.Set("aiWindowOpen", FindAiBrowser() != nullptr);
   result.Set("bridgeName", "aruni-mcp-bridge.exe");
+  base::FilePath exe_dir;
+  if (base::PathService::Get(base::DIR_EXE, &exe_dir)) {
+    result.Set("bridgePath",
+               exe_dir.Append(FILE_PATH_LITERAL("aruni-mcp-bridge.exe")).AsUTF8Unsafe());
+  }
   result.Set("navigatePolicy", "unrestricted-http-in-ai-profile");
   return result;
 }

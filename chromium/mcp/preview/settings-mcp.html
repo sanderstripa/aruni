@@ -22,7 +22,6 @@
   <main class="settings-shell preview-shell" data-view="section">
     <header class="settings-header"><h1 id="title">MCP</h1></header>
     <section class="settings-content">
-      <div class="section-heading"><h2 id="heading">MCP</h2></div>
       <div class="card">
         <h3 id="group">Подключение</h3>
         <div class="row long mcp-panel" id="panel"></div>
@@ -37,13 +36,19 @@
     document.documentElement.lang = lang;
     const en = lang === 'en';
     document.getElementById('title').textContent = 'MCP';
-    document.getElementById('heading').textContent = 'MCP';
     document.getElementById('group').textContent = en ? 'Connection' : 'Подключение';
     window.aruniSettings = {
       el(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; },
       t(ru, english) { return en ? english : ru; },
       button(text, fn) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = fn; return b; },
-      invoke: async () => ({enabled: false, listening: false, endpoint: 'http://127.0.0.1:17321/mcp', protocol: '2026-07-28'}),
+      invoke: async () => ({
+        enabled: false,
+        listening: false,
+        hasKey: false,
+        endpoint: 'http://127.0.0.1:17321/mcp',
+        protocol: '2026-07-28',
+        bridgePath: 'C:\\Users\\<user>\\AppData\\Local\\Programs\\Aruni\\aruni-mcp-bridge.exe',
+      }),
       report() {},
     };
   </script>

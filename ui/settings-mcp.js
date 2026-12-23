@@ -1,8 +1,9 @@
 (() => {
   'use strict';
-  function snippets(endpoint, key) {
+  function snippets(endpoint, key, bridgePath) {
     const token = key || '<ключ>';
-    const bridge = 'C:\\\\Program Files\\\\Aruni\\\\aruni-mcp-bridge.exe';
+    const bridge = String(bridgePath || 'C:\\Users\\<user>\\AppData\\Local\\Programs\\Aruni\\aruni-mcp-bridge.exe')
+      .replace(/\\/g, '\\\\');
     return {
       hermes: `mcp_servers:\n  aruni:\n    url: "${endpoint}"\n    protocol: stateless\n    headers:\n      Authorization: "Bearer ${token}"`,
       claude: `{\n  "mcpServers": {\n    "aruni": {\n      "command": "${bridge}",\n      "args": ["--url", "${endpoint}"],\n      "env": { "ARUNI_MCP_KEY": "${token}" }\n    }\n  }\n}`,
@@ -38,7 +39,9 @@
       await refresh(result);
     });
     const revoke = button(t('Отозвать ключ', 'Revoke key'), async () => {
-      await refresh(await ui.invoke('mcp.revokeKey'));
+      const result = await ui.invoke('mcp.revokeKey');
+      if (result.ok === false) throw Error(result.error);
+      await refresh(result);
       keyBox.textContent = t('Ключ отозван. Клиенты отключены.', 'Key revoked. Clients were disconnected.');
     });
     const openAi = button(t('Открыть AI-профиль', 'Open AI profile'), async () => {
@@ -49,10 +52,11 @@
     async function refresh(state) {
       state = state?.endpoint ? state : await ui.invoke('mcp.get');
       toggle.checked = Boolean(state.enabled);
+      revoke.disabled = !state.hasKey;
       status.textContent = state.listening
         ? t('Сервер слушает ', 'Server listening on ') + state.endpoint
-        : t('Порт не слушает. MCP выключен или ключ не выпущен.',
-            'The port is not listening. MCP is off or no key has been issued.');
+        : t('Сервер не запущен: MCP выключен или ключ не выпущен.',
+            'The server is not running: MCP is off or no key has been issued.');
       endpoint.textContent = state.endpoint || '';
       list.replaceChildren();
       const labels = [
@@ -62,7 +66,7 @@
         ['vscode', 'VS Code (Copilot)'],
         ['inspector', 'MCP Inspector'],
       ];
-      const texts = snippets(state.endpoint || 'http://127.0.0.1:17321/mcp', '');
+      const texts = snippets(state.endpoint || 'http://127.0.0.1:17321/mcp', '', state.bridgePath);
       for (const [id, label] of labels) {
         const card = el('div', undefined, 'mcp-snippet');
         const head = el('div', undefined, 'mcp-snippet-head');

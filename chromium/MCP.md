@@ -20,6 +20,9 @@ any MCP client) talks to the browser. Enforcement lives in browser code.
 * Requests need `Authorization: Bearer <key>` (or `X-Aruni-Mcp-Key`).
 * Chrome DevTools Protocol is not exposed.
 * `aruni-mcp-bridge.exe` adapts stdio clients to the same HTTP endpoint.
+  Settings builds the Claude Desktop snippet from the running install
+  directory (`DIR_EXE`), which for a per-user install is
+  `%LOCALAPPDATA%\Programs\Aruni`.
 
 ## Stage 1 tools
 

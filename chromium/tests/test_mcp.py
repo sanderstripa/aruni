@@ -184,5 +184,17 @@ class LiveMockServerTests(unittest.TestCase):
         self.assertEqual(len(hash_key("abc")), 64)
 
 
+class SettingsSnippetTests(unittest.TestCase):
+    def test_claude_snippet_uses_runtime_install_path(self):
+        source = (HERE.parent / "ui" / "settings-mcp.js").read_text(encoding="utf-8")
+        self.assertNotIn("Program Files", source)
+        self.assertIn("bridgePath", source)
+        self.assertIn(r"AppData\\Local\\Programs\\Aruni\\aruni-mcp-bridge.exe", source)
+        preview = (HERE / "mcp" / "preview" / "settings-mcp.html").read_text(encoding="utf-8")
+        self.assertEqual(preview.count(">MCP<"), 1)
+        self.assertIn("Сервер не запущен: MCP выключен или ключ не выпущен.", source)
+        self.assertIn("revoke.disabled = !state.hasKey", source)
+
+
 if __name__ == "__main__":
     unittest.main()

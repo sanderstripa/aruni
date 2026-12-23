@@ -26,10 +26,10 @@ see "Known limitations" below.
 * `native/` holds the native handlers: tab and window model, settings, Home,
   history, permission prompts, menus, ad blocker host, VPN controls and
   offline voice search host.
-* `pack_installer_payload.py`, `prepare_installer.py` and `build-installer.ps1`
-  package the Chromium runtime, VPN runtime, ad blocker and speech runtime and
-  build the Windows installer with the pinned installer core
-  (`installer-core.json`).
+* `pack_installer_payload.py` and `build-installer.ps1` package the Chromium
+  runtime, VPN runtime, ad blocker and speech runtime and build the Windows
+  installer with the pinned shared installer core (`installer-core.json`,
+  `scripts/build-connect-installer.ps1 -Product aruni`).
 * `args.gn`, `source-lock.json`, `VERSION` define the build configuration, the
   pinned Chromium and depot_tools revisions, and the product version.
 

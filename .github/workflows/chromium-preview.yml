@@ -2,12 +2,13 @@ name: Aruni Chromium source checks
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 concurrency:
-  group: aruni-chromium-main
+  group: aruni-chromium-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -26,7 +27,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python chromium/tests/check_upstream.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/generate-typography.py --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./scripts/test-installer-version.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [void][scriptblock]::Create((Get-Content chromium/build-windows.ps1 -Raw))
+          [void][scriptblock]::Create((Get-Content chromium/build-installer.ps1 -Raw))
+          [void][scriptblock]::Create((Get-Content scripts/build-connect-installer.ps1 -Raw))
       - name: Measure the standard Windows builder
         if: always()
         env:
@@ -48,6 +55,56 @@ jobs:
             chromium-environment.json
             chromium-source-check.json
           retention-days: 7
+
+  installer-windows:
+    name: Windows shared installer checks
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.4'
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test install, reinstall, migration and uninstall wipe
+        shell: pwsh
+        run: ./scripts/test-shared-installer.ps1
+      - name: Capture installer screens
+        shell: pwsh
+        run: |
+          $core = ./scripts/fetch-installer-core.ps1
+          Push-Location $core
+          npm install --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Playwright dependency installation failed' }
+          npx playwright install chromium
+          if ($LASTEXITCODE -ne 0) { throw 'Playwright Chromium installation failed' }
+          Pop-Location
+          $chrome = @(
+            'C:\Program Files\Google\Chrome\Application\chrome.exe',
+            'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe'
+          ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if ($chrome) { $env:CHROME_PATH = $chrome }
+          $env:INSTALLER_CORE = $core
+          $env:PLAYWRIGHT_MODULE = Join-Path $core 'node_modules/playwright'
+          $env:INSTALLER_REVIEW_DIR = Join-Path $PWD '.tmp/installer-review'
+          node ./scripts/capture-installer-screens.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Installer screen capture failed' }
+          $env:INSTALLER_REVIEW_DIR = Join-Path $PWD '.tmp/installer-review-ui'
+          & (Join-Path $core 'test-ui.ps1') -OutputDirectory $env:INSTALLER_REVIEW_DIR
+          if ($LASTEXITCODE -ne 0) { throw 'Shared installer UI checks failed' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: aruni-installer-${{ github.sha }}
+          path: |
+            .tmp/installer-build/
+            .tmp/installer-review/
+            .tmp/installer-review-ui/
+          retention-days: 14
+          if-no-files-found: error
 
   native-build:
     name: Compile Chromium on the configured Windows builder

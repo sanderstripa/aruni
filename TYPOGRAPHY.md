@@ -71,5 +71,5 @@ Remaining text-family exceptions:
 Aruni-owned pages, popups and panels no longer bundle Onest or Inter. `--font-ui` is
 `system-ui, "Segoe UI", "Segoe UI Emoji", "Segoe UI Symbol", sans-serif` (the font Chromium itself uses on Windows),
 the font files and preloads were removed, `typography.js` no longer waits for fonts and the native menu uses Segoe UI.
-The installer still uses its own typography metric header; `ui/fonts/manifest.json` is only read for that header.
+The shared installer uses its own bundled Inter theme from the pinned CONNECT installer core.
 Reader article content font choices are unchanged.

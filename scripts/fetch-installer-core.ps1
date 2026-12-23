@@ -1,0 +1,22 @@
+param([string]$Destination)
+$ErrorActionPreference='Stop'
+$repo=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$pin=Get-Content (Join-Path $repo 'installer-core.json') -Raw | ConvertFrom-Json
+if($pin.repository -ne 'sanderstripa/connect' -or $pin.commit -notmatch '^[a-f0-9]{40}$'){throw 'Invalid shared installer pin'}
+if(!$Destination){$Destination=Join-Path $repo '.connect-installer-source'}
+if(!(Test-Path (Join-Path $Destination '.git'))){
+ git init $Destination
+ if($LASTEXITCODE){throw 'Core checkout initialization failed'}
+ git -C $Destination remote add origin "https://github.com/$($pin.repository).git"
+ if($LASTEXITCODE){throw 'Core remote setup failed'}
+}
+$current=git -C $Destination rev-parse HEAD 2>$null
+if($current -ne $pin.commit){
+ if(git -C $Destination status --porcelain --untracked-files=no){throw 'Shared core has local source changes'}
+ git -C $Destination fetch --depth 1 origin $pin.commit
+ if($LASTEXITCODE){throw 'Pinned installer core fetch failed'}
+ git -C $Destination checkout --detach $pin.commit
+ if($LASTEXITCODE){throw 'Pinned installer core checkout failed'}
+}
+if((git -C $Destination rev-parse HEAD) -ne $pin.commit){throw 'Installer core revision mismatch'}
+Join-Path $Destination $pin.path

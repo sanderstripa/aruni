@@ -6,14 +6,25 @@
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
 #include "base/rand_util.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/download/download_prefs.h"
+#include "chrome/browser/platform_util.h"
+#include "chrome/common/chrome_paths.h"
+#include "content/public/browser/file_select_listener.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
+#include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
@@ -40,6 +51,11 @@ struct HostState {
   std::vector<McpStateCallback> observers;
   bool started = false;
   std::string client_name = "unknown";
+  int confirm_id = 0;
+  int next_confirm_id = 0;
+  McpConfirmPrompt confirm;
+  base::OnceCallback<void(std::string)> confirm_done;
+  std::string pending_upload;
 };
 
 HostState& State() {
@@ -165,6 +181,7 @@ void MarkAiProfile(Profile* profile) {
     return;
   }
   profile->GetPrefs()->SetBoolean(mcp::kAiProfilePref, true);
+  ApplyAiDownloadFolder(profile);
   profile->GetPrefs()->SetString("profile.name", "AI-профиль");
   if (auto* prefs = LocalState()) {
     prefs->SetString(mcp::kMcpAiProfilePathPref, profile->GetPath().AsUTF8Unsafe());
@@ -231,7 +248,7 @@ std::vector<std::string> CurrentMcpDisabledTools() {
     return disabled;
   }
   const auto& tools = prefs->GetDict(mcp::kToolsPref);
-  for (const auto name : mcp::Stage1Tools()) {
+  for (const auto name : mcp::KnownTools()) {
     if (tools.FindBool(name).has_value() && !tools.FindBool(name).value()) {
       disabled.emplace_back(name);
     }
@@ -258,6 +275,9 @@ void EnsureMcpHostStarted() {
     return;
   }
   state.started = true;
+  if (auto* profile = FindAiProfile()) {
+    ApplyAiDownloadFolder(profile);
+  }
   if (auto* prefs = LocalState()) {
     if (prefs->GetInteger(mcp::kMcpPortPref) <= 0) {
       prefs->SetInteger(mcp::kMcpPortPref, mcp::kDefaultPort);
@@ -313,7 +333,7 @@ base::DictValue McpSettingsSnapshot() {
   result.Set("allowlist", std::move(entries));
   base::DictValue tools;
   const auto disabled = CurrentMcpDisabledTools();
-  for (const auto name : mcp::Stage1Tools()) {
+  for (const auto name : mcp::KnownTools()) {
     bool enabled = true;
     for (const auto& item : disabled) {
       if (item == name) {
@@ -324,6 +344,8 @@ base::DictValue McpSettingsSnapshot() {
   }
   result.Set("tools", std::move(tools));
   result.Set("auditRetentionDays", mcp::kAuditRetentionDays);
+  result.Set("filesFolder", McpFilesFolderPath());
+  result.Set("confirmTimeoutSeconds", mcp::kConfirmTimeoutSeconds);
   return result;
 }
 
@@ -525,7 +547,7 @@ base::DictValue SetMcpToolEnabled(Profile* caller, std::string_view tool, bool e
   if (!RequireOwner(caller, &result, "The AI profile cannot change MCP tool rights")) {
     return result;
   }
-  if (!mcp::IsStage1Tool(tool)) {
+  if (!mcp::IsKnownTool(tool)) {
     return OwnerDenied("Unknown tool");
   }
   auto* prefs = LocalState();
@@ -578,6 +600,8 @@ void StopMcpFromOwner(Profile* caller) {
   if (State().server) {
     State().server->DisconnectClients();
   }
+  CancelMcpConfirmation("stopped");
+  State().pending_upload.clear();
   State().login_required = false;
   State().login_url.clear();
   Notify();
@@ -668,6 +692,164 @@ void EnsureAiProfileWindow(base::OnceCallback<void(BrowserWindowInterface*)> don
 
 void AddMcpStateObserver(McpStateCallback callback) {
   State().observers.push_back(std::move(callback));
+}
+
+base::FilePath FilesFolderPath() {
+  base::FilePath root;
+  if (auto* prefs = LocalState()) {
+    const auto stored = prefs->GetString(mcp::kMcpAiProfilePathPref);
+    if (!stored.empty()) {
+      root = base::FilePath::FromUTF8Unsafe(stored);
+    }
+  }
+  if (root.empty() && base::PathService::Get(chrome::DIR_USER_DATA, &root)) {
+    root = root.Append(FILE_PATH_LITERAL("AI-профиль"));
+  }
+  if (root.empty()) {
+    root = base::FilePath(FILE_PATH_LITERAL("Aruni AI"));
+    return root;
+  }
+  return root.Append(FILE_PATH_LITERAL("Aruni AI"));
+}
+
+std::string McpFilesFolderPath() {
+  return FilesFolderPath().AsUTF8Unsafe();
+}
+
+std::optional<McpConfirmPrompt> PendingMcpConfirmPrompt() {
+  if (State().confirm_id <= 0) {
+    return std::nullopt;
+  }
+  return State().confirm;
+}
+
+void FinishConfirmation(std::string decision) {
+  auto& state = State();
+  auto done = std::move(state.confirm_done);
+  state.confirm_id = 0;
+  state.confirm = {};
+  Notify();
+  if (done) {
+    std::move(done).Run(std::move(decision));
+  }
+}
+
+void RequestMcpConfirmation(McpConfirmPrompt prompt,
+                            base::OnceCallback<void(std::string decision)> done) {
+  if (State().confirm_id > 0) {
+    FinishConfirmation("denied");
+  }
+  auto& state = State();
+  state.next_confirm_id += 1;
+  state.confirm_id = state.next_confirm_id;
+  prompt.id = state.confirm_id;
+  prompt.client = CurrentMcpClientName();
+  state.confirm = std::move(prompt);
+  state.confirm_done = std::move(done);
+  Notify();
+  const int id = state.confirm_id;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE,
+      base::BindOnce(
+          [](int id) {
+            if (State().confirm_id == id) {
+              FinishConfirmation("timeout");
+            }
+          },
+          id),
+      base::Seconds(mcp::kConfirmTimeoutSeconds));
+}
+
+bool RespondMcpConfirmation(Profile* caller, int id, std::string_view decision) {
+  if (!caller || State().confirm_id != id) {
+    return false;
+  }
+  if (decision != "allow" && decision != "deny") {
+    return false;
+  }
+  FinishConfirmation(decision == "allow" ? "allowed" : "denied");
+  return true;
+}
+
+void CancelMcpConfirmation(std::string_view decision) {
+  if (State().confirm_id <= 0) {
+    return;
+  }
+  FinishConfirmation(std::string(decision));
+}
+
+base::DictValue OpenMcpFilesFolder(Profile* caller) {
+  base::DictValue result;
+  if (!RequireOwner(caller, &result, "The AI profile cannot open the MCP files folder")) {
+    return result;
+  }
+  const auto folder = FilesFolderPath();
+  base::CreateDirectory(folder);
+  platform_util::OpenItem(caller, folder, platform_util::OPEN_FOLDER,
+                          platform_util::OpenOperationCallback());
+  result.Set("ok", true);
+  result.Set("filesFolder", folder.AsUTF8Unsafe());
+  return result;
+}
+
+void SetPendingAiUpload(std::string path) {
+  State().pending_upload = std::move(path);
+}
+
+std::string TakePendingAiUpload() {
+  std::string path = State().pending_upload;
+  State().pending_upload.clear();
+  return path;
+}
+
+bool ConfineAiDownloadPath(std::string_view path) {
+  return mcp::PathIsInsideFolder(McpFilesFolderPath(), path);
+}
+
+void ApplyAiDownloadFolder(Profile* profile) {
+  if (!profile || !IsAiProfile(profile)) {
+    return;
+  }
+  const auto folder = FilesFolderPath();
+  base::CreateDirectory(folder);
+  if (auto* prefs = DownloadPrefs::FromBrowserContext(profile)) {
+    prefs->SetDownloadPath(folder);
+  }
+}
+
+bool MaybeInterceptAiFileChooser(content::RenderFrameHost* render_frame_host,
+                                 content::FileSelectListener* listener) {
+  if (!render_frame_host || !listener) {
+    return false;
+  }
+  auto* contents = content::WebContents::FromRenderFrameHost(render_frame_host);
+  if (!contents) {
+    return false;
+  }
+  auto* profile = Profile::FromBrowserContext(contents->GetBrowserContext());
+  if (!IsAiProfile(profile)) {
+    return false;
+  }
+  const auto pending = TakePendingAiUpload();
+  if (pending.empty() || !mcp::PathIsInsideFolder(McpFilesFolderPath(), pending)) {
+    if (!pending.empty()) {
+      listener->FileSelectionCanceled();
+      return true;
+    }
+    return false;
+  }
+  const auto path = base::FilePath::FromUTF8Unsafe(pending);
+  if (!base::PathExists(path) || base::DirectoryExists(path)) {
+    listener->FileSelectionCanceled();
+    return true;
+  }
+  std::vector<blink::mojom::FileChooserFileInfoPtr> files;
+  files.push_back(blink::mojom::FileChooserFileInfo::NewNativeFile(
+      blink::mojom::NativeFileInfo::New(path, path.BaseName().AsUTF16Unsafe(),
+                                        std::vector<std::u16string>())));
+  listener->FileSelected(std::move(files), base::FilePath(),
+                         blink::mojom::FileChooserParams::Mode::kOpen);
+  return true;
 }
 
 }  // namespace aruni

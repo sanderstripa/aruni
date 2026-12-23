@@ -155,7 +155,7 @@ void PruneMcpAudit() {
 void RecordMcpAudit(McpAuditEvent event) {
   event.client = mcp::SanitizeAuditClient(event.client);
   event.site = mcp::SanitizeAuditSite(event.site);
-  if (!mcp::IsStage1Tool(event.tool) && event.tool != "navigate") {
+  if (!mcp::IsKnownTool(event.tool) && event.tool != "navigate") {
     event.tool = "unknown";
   }
   if (!mcp::AuditResultAllowed(event.result)) {

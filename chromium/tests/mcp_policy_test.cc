@@ -26,6 +26,16 @@ using aruni::mcp::ParseAllowlistInput;
 using aruni::mcp::SanitizeAuditSite;
 using aruni::mcp::SitePolicy;
 using aruni::mcp::ToolEnabled;
+using aruni::mcp::ConfirmKind;
+using aruni::mcp::ElementInfo;
+using aruni::mcp::EvaluateConfirmation;
+using aruni::mcp::IsKnownTool;
+using aruni::mcp::IsSensitiveField;
+using aruni::mcp::IsStage3Tool;
+using aruni::mcp::PathIsInsideFolder;
+using aruni::mcp::RequiredLevelForTool;
+using aruni::mcp::SanitizeDownloadName;
+using aruni::mcp::SensitiveFieldError;
 
 namespace {
 int failures = 0;
@@ -116,6 +126,125 @@ int main() {
   Expect(!AuditEntryExpired(100, 100 + 10 * 24 * 60 * 60), "recent row kept");
   Expect(!ToolEnabled("navigate", {"navigate"}), "owner can disable a tool");
   Expect(ToolEnabled("navigate", {}), "tools on by default");
+  Expect(IsStage3Tool("click") && IsKnownTool("upload"), "stage 3 tools exist");
+  Expect(!IsForbiddenCapability("click") && !IsForbiddenCapability("download"),
+         "stage 3 actions are not forbidden capabilities");
+  Expect(IsForbiddenCapability("passwords"), "password manager stays forbidden");
+  Expect(ToolEnabled("click", {}), "stage 3 tools on by default");
+  Expect(!ToolEnabled("click", {"click"}), "owner can disable click");
+  Expect(RequiredLevelForTool("click") == AccessLevel::kAct, "click needs act");
+  Expect(RequiredLevelForTool("page_read") == AccessLevel::kRead, "read stays read");
+
+  ElementInfo password;
+  password.tag = "input";
+  password.type = "password";
+  password.described = true;
+  Expect(IsSensitiveField(password), "password field refused");
+  Expect(SensitiveFieldError(password).find("Password") != std::string::npos,
+         "password error is clear");
+
+  ElementInfo card;
+  card.tag = "input";
+  card.type = "text";
+  card.autocomplete = "cc-number";
+  card.described = true;
+  Expect(IsSensitiveField(card), "cc autocomplete refused");
+
+  ElementInfo search;
+  search.tag = "input";
+  search.type = "text";
+  search.name = "q";
+  search.text = "Search";
+  search.described = true;
+  Expect(!IsSensitiveField(search), "ordinary field allowed");
+  Expect(!EvaluateConfirmation("type", search, "https://shop.example/cart", false, false).needed,
+         "plain typing needs no confirm");
+
+  ElementInfo submit;
+  submit.tag = "button";
+  submit.type = "submit";
+  submit.text = "Continue";
+  submit.in_form = true;
+  submit.form_method = "post";
+  submit.described = true;
+  const auto submit_confirm =
+      EvaluateConfirmation("click", submit, "https://shop.example/form", false, false);
+  Expect(submit_confirm.needed && submit_confirm.kind == ConfirmKind::kSubmit,
+         "form submit needs confirmation");
+
+  ElementInfo buy;
+  buy.tag = "button";
+  buy.text = "Оплатить заказ";
+  buy.described = true;
+  Expect(EvaluateConfirmation("click", buy, "https://shop.example/", false, false).kind ==
+             ConfirmKind::kPurchase,
+         "purchase needs confirmation");
+
+  ElementInfo wipe;
+  wipe.tag = "button";
+  wipe.text = "Delete account";
+  wipe.described = true;
+  Expect(EvaluateConfirmation("click", wipe, "https://shop.example/", false, false).kind ==
+             ConfirmKind::kDelete,
+         "delete needs confirmation");
+
+  ElementInfo away;
+  away.tag = "a";
+  away.text = "Docs";
+  away.href = "https://other.example/out";
+  away.described = true;
+  Expect(EvaluateConfirmation("click", away, "https://shop.example/page", false, false).kind ==
+             ConfirmKind::kCrossOrigin,
+         "cross-origin click needs confirmation");
+
+  ElementInfo vague;
+  vague.tag = "div";
+  Expect(EvaluateConfirmation("click", vague, "https://shop.example/", false, true).needed,
+         "coordinate click is unclear");
+
+  ElementInfo hidden_submit = submit;
+  hidden_submit.hidden = true;
+  hidden_submit.text = "Continue";
+  Expect(EvaluateConfirmation("click", hidden_submit, "https://shop.example/", false, false).needed,
+         "hidden submit still needs confirmation");
+
+  ElementInfo file;
+  file.tag = "a";
+  file.text = "Invoice";
+  file.download = true;
+  file.described = true;
+  Expect(EvaluateConfirmation("click", file, "https://shop.example/", false, false).kind ==
+             ConfirmKind::kDownload,
+         "download click needs confirmation");
+  Expect(EvaluateConfirmation("download", file, "https://shop.example/", false, false).needed,
+         "download tool always confirms");
+  Expect(EvaluateConfirmation("upload", file, "https://shop.example/", false, false).kind ==
+             ConfirmKind::kUpload,
+         "upload always confirms");
+  Expect(EvaluateConfirmation("type", search, "https://shop.example/", true, false).needed,
+         "type with submit needs confirmation");
+
+  Expect(PathIsInsideFolder("C:/Users/me/Aruni AI", "C:/Users/me/Aruni AI/invoice.pdf"),
+         "file inside folder");
+  Expect(!PathIsInsideFolder("C:/Users/me/Aruni AI", "C:/Users/me/Aruni AI/../secret.txt"),
+         "parent escape denied");
+  Expect(!PathIsInsideFolder("C:/Users/me/Aruni AI", "C:/Users/me/Downloads/invoice.pdf"),
+         "outside folder denied");
+  Expect(!PathIsInsideFolder("C:/Users/me/Aruni AI", "C:/Users/me/Aruni AI Extra/x"),
+         "prefix sibling denied");
+  Expect(SanitizeDownloadName("..\\evil.exe") == "evil.exe", "download name strips separators");
+  Expect(SanitizeDownloadName("../secret.txt") == "secret.txt", "download name drops parent refs");
+
+  SitePolicy read_only;
+  read_only.entries.push_back(Entry("docs.example", false, "read"));
+  Expect(AllowlistAllows("https://docs.example/", read_only, AccessLevel::kRead),
+         "read site allows read");
+  Expect(!AllowlistAllows("https://docs.example/", read_only, AccessLevel::kAct),
+         "read-only site refuses actions");
+  SitePolicy act;
+  act.entries.push_back(Entry("docs.example", false, "act"));
+  Expect(AllowlistAllows("https://docs.example/", act, AccessLevel::kAct),
+         "act site allows actions");
 
   SitePolicy redirect = policy;
   Expect(AllowlistAllows("https://example.com/start", redirect, AccessLevel::kRead),

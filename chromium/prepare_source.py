@@ -391,7 +391,7 @@ def plan(source):
         '    "//chrome/browser/ui/navigator",\n    "//chrome/browser/ui/thumbnails",')
     text = replace_once(text, '    "//components/omnibox/browser:vector_icons",',
         '    "//components/omnibox/browser:vector_icons",\n'
-        '    "//chrome/browser/net",\n'
+        '    "//chrome/browser/net",\n    "//chrome/browser/download",\n'
         '    "//components/bookmarks/browser",\n    "//components/download/content/public",\n'
         '    "//components/favicon/content",\n'
         '    "//components/find_in_page",\n'
@@ -542,6 +542,21 @@ def plan(source):
         '  CreateAndAddChromeThrottlesForNavigation(registry);\n'
         '  aruni::MaybeAddMcpNavigationThrottle(registry);\n'
         '}')
+    name = "chrome/browser/file_select_helper.cc"
+    chooser = replace_once(originals[name],
+        '#include "chrome/browser/actor/tools/file_picker_interceptor.h"\n',
+        '#include "chrome/browser/actor/tools/file_picker_interceptor.h"\n'
+        '#include "chrome/browser/ui/webui_browser/aruni_mcp_host.h"\n')
+    writes[name] = replace_once(chooser,
+        '  if (actor::MaybeInterceptFileChooser(*render_frame_host, listener, params)) {\n'
+        '    return;\n'
+        '  }\n',
+        '  if (actor::MaybeInterceptFileChooser(*render_frame_host, listener, params)) {\n'
+        '    return;\n'
+        '  }\n'
+        '  if (aruni::MaybeInterceptAiFileChooser(render_frame_host, listener.get())) {\n'
+        '    return;\n'
+        '  }\n').encode()
     client_text = replace_once(client_text,
         'ChromeContentBrowserClient::CreateBrowserMainParts(bool is_integration_test) {\n',
         'ChromeContentBrowserClient::CreateBrowserMainParts(bool is_integration_test) {\n'
@@ -553,6 +568,7 @@ def plan(source):
         '    aruni_command_line->AppendSwitchASCII(::switches::kDeadlineToSynchronizeSurfaces, "1");\n'
         '  }\n')
     writes[client] = client_text.encode()
+    name = "chrome/common/chrome_features.cc"
     writes[name] = replace_once(originals[name],
         'BASE_FEATURE(kWebium, base::FEATURE_DISABLED_BY_DEFAULT);',
         'BASE_FEATURE(kWebium, base::FEATURE_ENABLED_BY_DEFAULT);').encode()

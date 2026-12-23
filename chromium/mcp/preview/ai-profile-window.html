@@ -34,12 +34,38 @@
     <span>На этой странице нужно войти. Агент не может читать пароли.</span>
     <button type="button">Войдите</button>
   </div>
+  <div class="aruni-ai-confirm" hidden role="dialog" aria-modal="true">
+    <strong>Подтвердите действие агента</strong>
+    <p class="aruni-ai-confirm-site">Сайт: https://shop.example</p>
+    <p class="aruni-ai-confirm-action">Действие: Нажатие</p>
+    <p class="aruni-ai-confirm-element">Элемент: Отправить</p>
+    <p class="aruni-ai-confirm-client">Клиент: Hermes</p>
+    <div class="aruni-ai-confirm-actions">
+      <button type="button" class="aruni-ai-confirm-deny">Запретить</button>
+      <button type="button" class="aruni-ai-confirm-allow">Разрешить</button>
+    </div>
+  </div>
   <div class="mock-label">MOCKUP · native window chrome</div>
   <script>
     const params = new URLSearchParams(location.search);
     document.body.dataset.theme = params.get('theme') || 'light';
     const login = params.get('login') === '1';
     document.querySelector('.aruni-ai-banner').dataset.visible = String(login);
+    const confirm = params.get('confirm');
+    const prompt = document.querySelector('.aruni-ai-confirm');
+    const kinds = {
+      submit: {ru: ['Нажатие', 'Отправить'], en: ['Click', 'Send']},
+      purchase: {ru: ['Нажатие', 'Оплатить заказ'], en: ['Click', 'Pay for order']},
+      download: {ru: ['Скачивание', 'Счёт invoice.pdf'], en: ['Download', 'Invoice invoice.pdf']},
+      upload: {ru: ['Загрузка файла', 'note.txt'], en: ['Upload file', 'note.txt']},
+    };
+    if (confirm && kinds[confirm]) {
+      prompt.hidden = false;
+      const lang = params.get('lang') === 'en' ? 'en' : 'ru';
+      const [action, element] = kinds[confirm][lang];
+      prompt.querySelector('.aruni-ai-confirm-action').textContent = (lang === 'en' ? 'Action: ' : 'Действие: ') + action;
+      prompt.querySelector('.aruni-ai-confirm-element').textContent = (lang === 'en' ? 'Element: ' : 'Элемент: ') + element;
+    }
     if (params.get('lang') === 'en') {
       document.documentElement.lang = 'en';
       document.querySelector('.aruni-ai-badge').textContent = 'AI profile';
@@ -48,6 +74,11 @@
       document.querySelector('.aruni-ai-banner strong').textContent = 'Sign in';
       document.querySelector('.aruni-ai-banner span').textContent = 'This page needs you to sign in. The agent cannot read passwords.';
       document.querySelector('.aruni-ai-banner button').textContent = 'Sign in';
+      prompt.querySelector('strong').textContent = 'Confirm agent action';
+      prompt.querySelector('.aruni-ai-confirm-site').textContent = 'Site: https://shop.example';
+      prompt.querySelector('.aruni-ai-confirm-client').textContent = 'Client: Hermes';
+      prompt.querySelector('.aruni-ai-confirm-deny').textContent = 'Deny';
+      prompt.querySelector('.aruni-ai-confirm-allow').textContent = 'Allow';
     }
   </script>
 </body>

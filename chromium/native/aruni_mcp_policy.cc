@@ -295,13 +295,27 @@ bool IsStage1Tool(std::string_view name) {
   return false;
 }
 
+bool IsStage3Tool(std::string_view name) {
+  for (const auto tool : Stage3Tools()) {
+    if (tool == name) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool IsKnownTool(std::string_view name) {
+  return IsStage1Tool(name) || IsStage3Tool(name);
+}
+
 bool IsForbiddenCapability(std::string_view name) {
   const auto lower = Lower(name);
   constexpr std::string_view kBlocked[] = {
       "password", "passwords", "cookie", "cookies", "cdp", "devtools",
       "debugger", "chrome.debugger", "storage", "localstorage",
-      "sessionstorage", "history", "bookmark", "download", "click", "type",
-      "evaluate", "runtime.evaluate", "network.getcookies", "audit", "allowlist"};
+      "sessionstorage", "history", "bookmark",
+      "evaluate", "runtime.evaluate", "network.getcookies", "audit", "allowlist",
+      "autofill", "passwordmanager"};
   for (const auto blocked : kBlocked) {
     if (lower == blocked || lower.find(blocked) != std::string::npos) {
       return true;
@@ -312,6 +326,17 @@ bool IsForbiddenCapability(std::string_view name) {
 
 std::vector<std::string_view> Stage1Tools() {
   return {"tabs_list", "tab_open", "tab_close", "navigate", "page_read", "screenshot"};
+}
+
+std::vector<std::string_view> Stage3Tools() {
+  return {"click", "type", "download", "upload"};
+}
+
+std::vector<std::string_view> KnownTools() {
+  auto tools = Stage1Tools();
+  const auto extra = Stage3Tools();
+  tools.insert(tools.end(), extra.begin(), extra.end());
+  return tools;
 }
 
 std::string CanonicalHost(std::string_view host) {
@@ -563,7 +588,7 @@ NavigateDecision EvaluateNavigate(std::string_view url, bool allowlist_enabled) 
 }
 
 bool ToolEnabled(std::string_view name, const std::vector<std::string>& disabled_tools) {
-  if (!IsStage1Tool(name) || IsForbiddenCapability(name)) {
+  if (!IsKnownTool(name) || IsForbiddenCapability(name)) {
     return false;
   }
   for (const auto& tool : disabled_tools) {
@@ -572,6 +597,256 @@ bool ToolEnabled(std::string_view name, const std::vector<std::string>& disabled
     }
   }
   return true;
+}
+
+namespace {
+
+bool ContainsToken(std::string_view hay, std::string_view needle) {
+  return Lower(hay).find(Lower(needle)) != std::string::npos;
+}
+
+std::string CombinedLabel(const ElementInfo& element) {
+  return element.text + " " + element.name + " " + element.id + " " +
+         element.placeholder + " " + element.role + " " + element.type;
+}
+
+bool AutocompleteHas(std::string_view autocomplete, std::string_view token) {
+  const auto lower = Lower(autocomplete);
+  const auto want = Lower(token);
+  size_t start = 0;
+  while (start <= lower.size()) {
+    const auto space = lower.find(' ', start);
+    const auto part = lower.substr(start, space == std::string::npos ? std::string::npos
+                                                                    : space - start);
+    if (part == want || (want.back() == '-' && StartsWith(part, want))) {
+      return true;
+    }
+    if (space == std::string::npos) {
+      break;
+    }
+    start = space + 1;
+  }
+  return false;
+}
+
+std::string NormalizePath(std::string_view path) {
+  std::string out;
+  out.reserve(path.size());
+  for (char c : path) {
+    out.push_back(c == '\\' ? '/' : c);
+  }
+  while (out.size() > 1 && out.back() == '/') {
+    out.pop_back();
+  }
+  return Lower(out);
+}
+
+bool HasParentRef(std::string_view path) {
+  const auto normalized = NormalizePath(path);
+  if (normalized == ".." || StartsWith(normalized, "../") ||
+      normalized.find("/../") != std::string::npos ||
+      (normalized.size() >= 3 && normalized.substr(normalized.size() - 3) == "/..")) {
+    return true;
+  }
+  return path.find('\0') != std::string_view::npos;
+}
+
+}  // namespace
+
+bool IsSensitiveField(const ElementInfo& element) {
+  const auto type = Lower(element.type);
+  if (type == "password") {
+    return true;
+  }
+  const auto autocomplete = Lower(element.autocomplete);
+  if (StartsWith(autocomplete, "cc-") || autocomplete.find(" cc-") != std::string::npos ||
+      AutocompleteHas(autocomplete, "current-password") ||
+      AutocompleteHas(autocomplete, "new-password") ||
+      AutocompleteHas(autocomplete, "one-time-code")) {
+    return true;
+  }
+  const auto label = Lower(CombinedLabel(element));
+  constexpr std::string_view kHints[] = {
+      "password", "passwd", "cvv", "cvc", "csc", "cardnumber", "card-number",
+      "card_number", "cc-number", "ccnumber", "парол"};
+  for (const auto hint : kHints) {
+    if (label.find(hint) != std::string::npos) {
+      return true;
+    }
+  }
+  return false;
+}
+
+std::string SensitiveFieldError(const ElementInfo& element) {
+  if (Lower(element.type) == "password" ||
+      ContainsToken(element.autocomplete, "password") ||
+      ContainsToken(CombinedLabel(element), "password") ||
+      ContainsToken(CombinedLabel(element), "парол")) {
+    return "Password fields cannot be read or typed by the agent";
+  }
+  return "Payment card fields cannot be read or typed by the agent";
+}
+
+bool LooksLikePurchaseText(std::string_view text) {
+  const auto lower = Lower(text);
+  constexpr std::string_view kHints[] = {
+      "buy", "pay", "purchase", "checkout", "order", "payment", "credit card",
+      "оплат", "купить", "покуп", "заказ", "корзин", "оформить"};
+  for (const auto hint : kHints) {
+    if (lower.find(hint) != std::string::npos) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool LooksLikeDeleteText(std::string_view text) {
+  const auto lower = Lower(text);
+  constexpr std::string_view kHints[] = {
+      "delete", "remove", "erase", "destroy", "unsubscribe",
+      "удалить", "удален", "стереть", "очистить"};
+  for (const auto hint : kHints) {
+    if (lower.find(hint) != std::string::npos) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool LooksLikeSubmitText(std::string_view text) {
+  const auto lower = Lower(text);
+  constexpr std::string_view kHints[] = {
+      "submit", "send", "confirm", "continue", "отправить", "подтверд",
+      "продолжить"};
+  for (const auto hint : kHints) {
+    if (lower.find(hint) != std::string::npos) {
+      return true;
+    }
+  }
+  return false;
+}
+
+ConfirmDecision EvaluateConfirmation(std::string_view tool,
+                                     const ElementInfo& element,
+                                     std::string_view page_url,
+                                     bool submit_requested,
+                                     bool used_coordinates) {
+  ConfirmDecision decision;
+  if (tool == "upload") {
+    decision.needed = true;
+    decision.kind = ConfirmKind::kUpload;
+    decision.reason = "upload";
+    return decision;
+  }
+  if (tool == "download" || element.download) {
+    decision.needed = true;
+    decision.kind = ConfirmKind::kDownload;
+    decision.reason = "download";
+    return decision;
+  }
+  const auto label = CombinedLabel(element);
+  if (LooksLikePurchaseText(label)) {
+    decision.needed = true;
+    decision.kind = ConfirmKind::kPurchase;
+    decision.reason = "purchase";
+    return decision;
+  }
+  if (LooksLikeDeleteText(label)) {
+    decision.needed = true;
+    decision.kind = ConfirmKind::kDelete;
+    decision.reason = "delete";
+    return decision;
+  }
+  const auto type = Lower(element.type);
+  const auto method = Lower(element.form_method);
+  const bool submit_control =
+      type == "submit" || type == "image" ||
+      (Lower(element.tag) == "button" && (type.empty() || type == "submit") &&
+       element.in_form);
+  if (submit_requested || submit_control || method == "post" ||
+      LooksLikeSubmitText(label)) {
+    decision.needed = true;
+    decision.kind = ConfirmKind::kSubmit;
+    decision.reason = "submit";
+    return decision;
+  }
+  if (!element.href.empty()) {
+    const auto page = ParseHttpUrl(page_url);
+    const auto target = ParseHttpUrl(element.href);
+    if (page.ok && target.ok && page.origin != target.origin) {
+      decision.needed = true;
+      decision.kind = ConfirmKind::kCrossOrigin;
+      decision.reason = "cross-origin";
+      return decision;
+    }
+  }
+  if (used_coordinates || element.hidden || !element.described) {
+    decision.needed = true;
+    decision.kind = ConfirmKind::kUnclear;
+    decision.reason = "unclear";
+    return decision;
+  }
+  return decision;
+}
+
+bool PathIsInsideFolder(std::string_view folder, std::string_view candidate) {
+  if (folder.empty() || candidate.empty() || HasParentRef(folder) ||
+      HasParentRef(candidate)) {
+    return false;
+  }
+  const auto root = NormalizePath(folder);
+  const auto path = NormalizePath(candidate);
+  if (path == root) {
+    return true;
+  }
+  return path.size() > root.size() && StartsWith(path, root) &&
+         path[root.size()] == '/';
+}
+
+std::string SanitizeDownloadName(std::string_view name) {
+  std::string out;
+  for (unsigned char c : name) {
+    if (c < 32 || c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' ||
+        c == '"' || c == '<' || c == '>' || c == '|') {
+      continue;
+    }
+    out.push_back(static_cast<char>(c));
+    if (out.size() >= 120) {
+      break;
+    }
+  }
+  while (!out.empty() && (out.front() == ' ' || out.front() == '.')) {
+    out.erase(out.begin());
+  }
+  while (!out.empty() && (out.back() == ' ' || out.back() == '.')) {
+    out.pop_back();
+  }
+  if (out.empty() || out == "." || out == "..") {
+    return "download";
+  }
+  return out;
+}
+
+std::string ConfirmKindName(ConfirmKind kind) {
+  switch (kind) {
+    case ConfirmKind::kSubmit:
+      return "submit";
+    case ConfirmKind::kPurchase:
+      return "purchase";
+    case ConfirmKind::kDelete:
+      return "delete";
+    case ConfirmKind::kDownload:
+      return "download";
+    case ConfirmKind::kUpload:
+      return "upload";
+    case ConfirmKind::kCrossOrigin:
+      return "cross-origin";
+    case ConfirmKind::kUnclear:
+      return "unclear";
+    case ConfirmKind::kNone:
+      return "none";
+  }
+  return "none";
 }
 
 AccessLevel RequiredLevelForTool(std::string_view name) {

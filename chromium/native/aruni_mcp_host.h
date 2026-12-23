@@ -2,6 +2,7 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_BROWSER_ARUNI_MCP_HOST_H_
 #define CHROME_BROWSER_UI_WEBUI_BROWSER_ARUNI_MCP_HOST_H_
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -47,6 +48,39 @@ void StopMcpFromOwner(Profile* caller);
 void SetLoginRequiredBanner(bool required, std::string url);
 bool LoginRequiredBanner();
 std::string LoginRequiredUrl();
+
+struct McpConfirmPrompt {
+  int id = 0;
+  std::string site;
+  std::string action;
+  std::string element;
+  std::string client;
+  std::string tool;
+  std::string kind;
+};
+
+std::optional<McpConfirmPrompt> PendingMcpConfirmPrompt();
+void RequestMcpConfirmation(McpConfirmPrompt prompt,
+                            base::OnceCallback<void(std::string decision)> done);
+bool RespondMcpConfirmation(Profile* caller, int id, std::string_view decision);
+void CancelMcpConfirmation(std::string_view decision);
+
+std::string McpFilesFolderPath();
+base::DictValue OpenMcpFilesFolder(Profile* caller);
+void SetPendingAiUpload(std::string path);
+std::string TakePendingAiUpload();
+bool ConfineAiDownloadPath(std::string_view path);
+void ApplyAiDownloadFolder(Profile* profile);
+
+namespace content {
+class FileSelectListener;
+class RenderFrameHost;
+}
+
+// Answers an AI-profile file chooser with the owner-confirmed upload file.
+// Returns true when the chooser was handled and the native picker must not open.
+bool MaybeInterceptAiFileChooser(content::RenderFrameHost* render_frame_host,
+                                 content::FileSelectListener* listener);
 
 void RegisterAiWindow(BrowserWindowInterface* browser);
 void UnregisterAiWindow(BrowserWindowInterface* browser);

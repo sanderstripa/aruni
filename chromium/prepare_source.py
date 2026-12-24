@@ -51,6 +51,9 @@ def plan(source):
     writes = {}
     assets = {p.relative_to(ROOT / "ui").as_posix(): p.read_bytes()
               for p in sorted((ROOT / "ui").rglob("*")) if p.is_file()}
+    # The downloaded Whisper model is installed as ui/speech/ggml-tiny.bin next to
+    # Aruni.exe; it is not a WebUI resource and must not be packed into resources.pak.
+    assets.pop("speech/ggml-tiny.bin", None)
     if "third_party/bergamot-runtime.js" not in assets:
         raise ValueError("Build the pinned Bergamot runtime before preparing Chromium sources")
     for p in (HERE / "ui").iterdir():

@@ -33,6 +33,8 @@
 #include "chrome/browser/profiles/profiles_state.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
+#include "chrome/browser/ui/startup/startup_types.h"
+#include "ui/base/base_window.h"
 #include "chrome/browser/ui/webui_browser/aruni_mcp_audit.h"
 #include "chrome/browser/ui/webui_browser/aruni_mcp_policy.h"
 #include "chrome/browser/ui/webui_browser/aruni_mcp_server.h"

@@ -455,7 +455,7 @@ class McpServer::Impl : public net::HttpServer::Delegate {
       SendJson(connection_id, 401, RpcError(base::Value(), -32000, "Invalid connection key"));
       return;
     }
-    auto parsed = base::JSONReader::ReadAndReturnValueWithError(info.data);
+    auto parsed = base::JSONReader::Read(info.data, base::JSONParserOptions::JSON_PARSE_RFC);
     if (!parsed.has_value() || !parsed->is_dict()) {
       SendJson(connection_id, 400, RpcError(base::Value(), -32700, "Parse error"));
       return;
@@ -463,6 +463,7 @@ class McpServer::Impl : public net::HttpServer::Delegate {
     const auto& request = parsed->GetDict();
     const auto* method = request.FindString("method");
     const base::Value* id = request.Find("id");
+    const base::Value null_id;
     const bool notification = id == nullptr;
     if (!method) {
       SendJson(connection_id, 400, RpcError(base::Value(), -32600, "Invalid Request"));
@@ -475,7 +476,7 @@ class McpServer::Impl : public net::HttpServer::Delegate {
       data.Set("supported", std::move(supported));
       data.Set("requested", "initialize");
       SendJson(connection_id, 400,
-               RpcError(id ? *id : base::Value(), -32022, "Unsupported protocol version",
+               RpcError(id ? *id : null_id, -32022, "Unsupported protocol version",
                         std::move(data)));
       return;
     }
@@ -483,8 +484,8 @@ class McpServer::Impl : public net::HttpServer::Delegate {
     const auto* params = request.FindDict("params");
     const auto* meta = params ? params->FindDict("_meta") : nullptr;
     if (meta) {
-      if (const auto* info = meta->FindDict("io.modelcontextprotocol/clientInfo")) {
-        if (const auto* name = info->FindString("name")) {
+      if (const auto* client_info = meta->FindDict("io.modelcontextprotocol/clientInfo")) {
+        if (const auto* name = client_info->FindString("name")) {
           SetCurrentMcpClientName(*name);
         }
       } else if (const auto* name = meta->FindString("io.modelcontextprotocol/clientInfo")) {
@@ -495,12 +496,12 @@ class McpServer::Impl : public net::HttpServer::Delegate {
         meta ? meta->FindString("io.modelcontextprotocol/protocolVersion") : nullptr;
     if (header_version.empty() || !body_version) {
       SendJson(connection_id, 400,
-               RpcError(id ? *id : base::Value(), -32020, "MCP-Protocol-Version header is required"));
+               RpcError(id ? *id : null_id, -32020, "MCP-Protocol-Version header is required"));
       return;
     }
     if (header_version != *body_version) {
       SendJson(connection_id, 400,
-               RpcError(id ? *id : base::Value(), -32020, "Header mismatch"));
+               RpcError(id ? *id : null_id, -32020, "Header mismatch"));
       return;
     }
     if (header_version != mcp::kProtocolVersion) {
@@ -510,14 +511,14 @@ class McpServer::Impl : public net::HttpServer::Delegate {
       data.Set("supported", std::move(supported));
       data.Set("requested", header_version);
       SendJson(connection_id, 400,
-               RpcError(id ? *id : base::Value(), -32022, "Unsupported protocol version",
+               RpcError(id ? *id : null_id, -32022, "Unsupported protocol version",
                         std::move(data)));
       return;
     }
     const auto header_method = Header(info, "mcp-method").value_or("");
     if (header_method != *method) {
       SendJson(connection_id, 400,
-               RpcError(id ? *id : base::Value(), -32020, "Mcp-Method header mismatch"));
+               RpcError(id ? *id : null_id, -32020, "Mcp-Method header mismatch"));
       return;
     }
     pending_name_ = Header(info, "mcp-name").value_or("");
@@ -835,7 +836,7 @@ class McpServer::Impl : public net::HttpServer::Delegate {
                      const base::DictValue& arguments, const std::string& url,
                      const std::string& decision) {
     if (decision != "allowed") {
-      const auto result = decision == "timeout" ? "blocked" : "blocked";
+      const auto* result = decision == "timeout" ? "blocked" : "blocked";
       LogTool(name, url, decision == "stopped" ? "stopped" : result, decision);
       SendJson(connection_id, 200,
                RpcResult(id, ToolStatus("denied",
@@ -965,7 +966,7 @@ class McpServer::Impl : public net::HttpServer::Delegate {
       return;
     }
     frame->ExecuteJavaScriptInIsolatedWorld(
-        base::UTF8ToUTF16(kPageReadScript),
+        base::UTF8ToUTF16(std::string_view(kPageReadScript)),
         base::BindOnce(
             [](base::WeakPtr<Impl> self, int connection_id, base::Value id, std::string url,
                base::Value value) {
@@ -1040,7 +1041,7 @@ class McpServer::Impl : public net::HttpServer::Delegate {
         gfx::Rect(), gfx::Size(), base::TimeDelta(),
         base::BindOnce(
             [](base::WeakPtr<Impl> self, int connection_id, base::Value id, std::string url,
-               const content::RenderWidgetHostView::CopyFromSurfaceResult& result) {
+               const content::CopyFromSurfaceResult& result) {
               if (!self) {
                 return;
               }

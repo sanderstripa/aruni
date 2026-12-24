@@ -14,6 +14,13 @@
 class BrowserWindowInterface;
 class Profile;
 
+// Forward-declared at global scope: inside namespace aruni a nested
+// declaration would create a distinct aruni::content namespace.
+namespace content {
+class FileSelectListener;
+class RenderFrameHost;
+}  // namespace content
+
 namespace aruni {
 
 void EnsureMcpHostStarted();
@@ -72,10 +79,6 @@ std::string TakePendingAiUpload();
 bool ConfineAiDownloadPath(std::string_view path);
 void ApplyAiDownloadFolder(Profile* profile);
 
-namespace content {
-class FileSelectListener;
-class RenderFrameHost;
-}
 
 // Answers an AI-profile file chooser with the owner-confirmed upload file.
 // Returns true when the chooser was handled and the native picker must not open.

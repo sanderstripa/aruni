@@ -86,7 +86,7 @@ try {
   New-Item -ItemType Directory -Force $out | Out-Null
   Copy-Item "$PSScriptRoot/$argsFile" "$out/args.gn" -Force
   Invoke-Checked gn.bat @('gen', "out/$outName")
-  Invoke-Checked autoninja.bat (@('-C', "out/$outName") + $targets + @('-j', "$Jobs"))
+  Invoke-Checked autoninja.bat (@('-C', "out/$outName") + $targets + @('-j', "$Jobs", '-k', '0'))
   $version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'VERSION') -Raw).Trim()
   $result = [ordered]@{
     product = 'Aruni'

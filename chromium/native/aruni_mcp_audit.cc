@@ -36,7 +36,7 @@ constexpr char kCreateSql[] =
     "owner_decision TEXT NOT NULL)";
 
 sql::Database& Db() {
-  static base::NoDestructor<sql::Database> db(sql::Database::Tag("AruniMcpAudit"));
+  static base::NoDestructor<sql::Database> db(sql::Database::Tag("Web"));
   return *db;
 }
 

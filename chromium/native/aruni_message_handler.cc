@@ -2899,13 +2899,15 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
     return;
   }
   if (action == "settings.mcp.auditQuery") {
+    const base::DictValue empty_audit_filter;
     ok(base::Value(aruni::QueryMcpAuditForOwner(
-        browser_->GetProfile(), payload.is_dict() ? payload.GetDict() : base::DictValue())));
+        browser_->GetProfile(), payload.is_dict() ? payload.GetDict() : empty_audit_filter)));
     return;
   }
   if (action == "settings.mcp.auditExport") {
+    const base::DictValue empty_audit_filter;
     ok(base::Value(aruni::ExportMcpAuditForOwner(
-        browser_->GetProfile(), payload.is_dict() ? payload.GetDict() : base::DictValue())));
+        browser_->GetProfile(), payload.is_dict() ? payload.GetDict() : empty_audit_filter)));
     return;
   }
   if (action == "settings.mcp.auditClear") {

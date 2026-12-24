@@ -254,7 +254,7 @@ OriginStatus CheckOrigin(std::string_view origin) {
     return OriginStatus::kReject;
   }
   const auto scheme_end = lower.find("://");
-  auto rest = lower.substr(scheme_end + 3);
+  std::string_view rest = std::string_view(lower).substr(scheme_end + 3);
   const auto slash = rest.find('/');
   if (slash != std::string_view::npos) {
     rest = rest.substr(0, slash);

@@ -1,4 +1,4 @@
-Unmodified Sudoku core v0.5.2-1, distributed as an external process.
-Upstream and corresponding source: https://github.com/SUDOKU-ASCII/sudoku/tree/v0.5.2-1
-Source archive: https://github.com/SUDOKU-ASCII/sudoku/archive/refs/tags/v0.5.2-1.tar.gz
-Binary archive SHA-256: 52051b7b30d6af66ee151d6a978fa20434edeb5eaaecc4c9bb27063bed33efe1
+Unmodified Sudoku core v0.5.2-2, distributed as an external process.
+Upstream and corresponding source: https://github.com/SUDOKU-ASCII/sudoku/tree/v0.5.2-2
+Source archive: https://github.com/SUDOKU-ASCII/sudoku/archive/refs/tags/v0.5.2-2.tar.gz
+Binary archive SHA-256: e861770e580452e3ef5c94bed3a15ed6a468b018b9a5b997255fa455c0ae3d60

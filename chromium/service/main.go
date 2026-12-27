@@ -94,7 +94,10 @@ func metrics(pid uint32) {
 	emit(M{"ram": ram, "times": times, "cores": runtime.NumCPU(), "at": time.Now().UnixMilli()})
 }
 
-const repo = "https://github.com/sanderstripa/sonect/releases/"
+const (
+	releasesAPI      = "https://api.github.com/repos/sanderstripa/aruni/releases?per_page=50"
+	releaseDownloads = "https://github.com/sanderstripa/aruni/releases/download/"
+)
 
 type asset struct {
 	Name, Digest string
@@ -108,14 +111,18 @@ type release struct {
 	Assets  []asset
 }
 
+func checkGitHubRedirect(r *http.Request, via []*http.Request) error {
+	host := r.URL.Hostname()
+	apiRedirect := host == "api.github.com" && via[0].URL.Hostname() == "api.github.com"
+	downloadRedirect := host == "github.com" || strings.HasSuffix(host, ".githubusercontent.com")
+	if len(via) > 4 || r.URL.Scheme != "https" || (!apiRedirect && !downloadRedirect) {
+		return fmt.Errorf("blocked GitHub redirect to %s (%s)", host, r.URL.Scheme)
+	}
+	return nil
+}
+
 func get(url string, timeout time.Duration) *http.Response {
-	client := http.Client{Timeout: timeout, CheckRedirect: func(r *http.Request, via []*http.Request) error {
-		h := r.URL.Hostname()
-		if len(via) > 4 || r.URL.Scheme != "https" || (h != "github.com" && !strings.HasSuffix(h, ".githubusercontent.com")) {
-			return fmt.Errorf("blocked GitHub redirect to %s (%s)", r.URL.Hostname(), r.URL.Scheme)
-		}
-		return nil
-	}}
+	client := http.Client{Timeout: timeout, CheckRedirect: checkGitHubRedirect}
 	req, e := http.NewRequest(http.MethodGet, url, nil)
 	must(e)
 	req.Header.Set("User-Agent", "Aruni-Preview-Updater")
@@ -145,7 +152,7 @@ func newer(a, b string) bool {
 	return false
 }
 func latest(current string) (string, asset) {
-	r := get("https://api.github.com/repos/sanderstripa/sonect/releases?per_page=50", 30*time.Second)
+	r := get(releasesAPI, 30*time.Second)
 	defer r.Body.Close()
 	var list []release
 	must(json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&list))
@@ -158,7 +165,7 @@ func latest(current string) (string, asset) {
 		}
 		for _, a := range rel.Assets {
 			m := re.FindStringSubmatch(a.Name)
-			if m == nil || a.URL != repo+"download/"+rel.Tag+"/"+a.Name || rel.Tag != "v"+m[1] {
+			if m == nil || a.URL != releaseDownloads+rel.Tag+"/"+a.Name || rel.Tag != "v"+m[1] {
 				continue
 			}
 			found = true

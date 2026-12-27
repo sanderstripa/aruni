@@ -1,10 +1,38 @@
 package main
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestGitHubRedirect(t *testing.T) {
+	for _, test := range []struct {
+		name, source, target string
+		hops                 int
+		allowed              bool
+	}{
+		{"renamed repository", releasesAPI, "https://api.github.com/repositories/1367247790/releases?per_page=50", 1, true},
+		{"release CDN", releaseDownloads, "https://release-assets.githubusercontent.com/package", 1, true},
+		{"API from download", releaseDownloads, releasesAPI, 1, false},
+		{"non-HTTPS", releasesAPI, "http://api.github.com/repositories/1367247790/releases", 1, false},
+		{"unrelated host", releasesAPI, "https://api.github.com.example.org/releases", 1, false},
+		{"too many redirects", releasesAPI, releasesAPI, 5, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			initial, err := http.NewRequest(http.MethodGet, test.source, nil)
+			must(err)
+			target, err := http.NewRequest(http.MethodGet, test.target, nil)
+			must(err)
+			via := make([]*http.Request, test.hops)
+			via[0] = initial
+			if err := checkGitHubRedirect(target, via); (err == nil) != test.allowed {
+				t.Fatalf("checkGitHubRedirect returned %v, allowed = %v", err, test.allowed)
+			}
+		})
+	}
+}
 
 func TestNumericVersion(t *testing.T) {
 	for _, c := range []struct {

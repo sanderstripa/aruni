@@ -1314,8 +1314,14 @@ std::optional<int> CountImportRows(const base::FilePath& file, bool history) {
 }
 
 // What a Chromium-family profile offers, with counts and short reasons.
-base::DictValue ChromiumCapabilities(const base::FilePath& path) {
-  base::DictValue caps;
+struct ChromiumCapabilityData {
+  base::DictValue capabilities;
+  std::optional<ChromiumSessionCommands> session;
+};
+
+ChromiumCapabilityData ChromiumCapabilities(const base::FilePath& path) {
+  ChromiumCapabilityData data;
+  auto& caps = data.capabilities;
   auto set = [&](std::string_view key, std::string_view status, std::optional<int> count,
                  std::string_view reason = {}) {
     base::DictValue entry;
@@ -1361,14 +1367,11 @@ base::DictValue ChromiumCapabilities(const base::FilePath& path) {
         file.ReadAtCurrentPos(header).value_or(0) == header.size() &&
         IsSupportedChromiumSessionHeader(header);
     file.Close();
-    const auto commands = supported ? ReadChromiumSessionCommands(path) : std::nullopt;
-    const auto tabs = commands ? ChromiumSessionTabsFromCommands(*commands) : std::nullopt;
     if (!supported) {
       set("tabs", "blocked", std::nullopt, "Encrypted session");
-    } else if (!tabs) {
-      set("tabs", "blocked", std::nullopt, "unreadable");
     } else {
-      set("tabs", tabs->empty() ? "not_found" : "available", static_cast<int>(tabs->size()));
+      data.session = ReadChromiumSessionCommands(path);
+      if (!data.session) set("tabs", "blocked", std::nullopt, "unreadable");
     }
   }
   set("passwords", "csv", std::nullopt);
@@ -1376,7 +1379,7 @@ base::DictValue ChromiumCapabilities(const base::FilePath& path) {
   // Chromium keeps <User Data>\lockfile open (delete-on-close) while it runs.
   caps.Set("running", base::PathExists(path.DirName().AppendASCII("lockfile")) ||
                       base::PathExists(path.AppendASCII("lockfile")));
-  return caps;
+  return data;
 }
 
 // Drops rows whose URL the destination history already has at the same or a
@@ -2504,8 +2507,21 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
           FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
           base::BindOnce(&ChromiumCapabilities, source_profile.source_path),
           base::BindOnce([](base::WeakPtr<AruniMessageHandler> self, base::Value request_id,
-                            base::DictValue capabilities) {
-            if (self) self->Reply(request_id, true, base::Value(std::move(capabilities)));
+                            ChromiumCapabilityData data) {
+            if (!self) return;
+            if (data.session) {
+              const auto tabs = ChromiumSessionTabsFromCommands(*data.session);
+              base::DictValue entry;
+              if (!tabs) {
+                entry.Set("status", "blocked");
+                entry.Set("reason", "unreadable");
+              } else {
+                entry.Set("status", tabs->empty() ? "not_found" : "available");
+                entry.Set("count", static_cast<int>(tabs->size()));
+              }
+              data.capabilities.Set("tabs", std::move(entry));
+            }
+            self->Reply(request_id, true, base::Value(std::move(data.capabilities)));
           }, weak_factory_.GetWeakPtr(), id.Clone()));
       return;
     }

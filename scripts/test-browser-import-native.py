@@ -242,6 +242,13 @@ def main():
         check('history count', caps['history'].get('count') == 12, caps['history'])
         check('autofill count', caps['autofill'].get('count') == 4, caps['autofill'])
         check('tabs not found', caps['tabs'].get('status') == 'not_found', caps['tabs'])
+        # A cleartext Chromium session with a normal window and no tabs.
+        # Window creation during replay must run on Aruni's UI sequence.
+        session = fixture / 'Google' / 'Chrome' / 'User Data' / 'Default' / 'Current Session'
+        session.write_bytes(b'SNSS' + struct.pack('<IHBii', 1, 9, 9, 1, 0))
+        caps = native(dt, 'browser.import.capabilities', {'source': source})
+        check('session window replay', caps['tabs'] == {'status': 'not_found', 'count': 0},
+              caps['tabs'])
         check('passwords need CSV', caps['passwords'].get('status') == 'csv', caps['passwords'])
         check('browser not running', caps.get('running') is False, caps.get('running'))
         csv = native(dt, 'browser.import.file', {'kind': 'passwords', 'path': str(files / 'passwords.csv')})

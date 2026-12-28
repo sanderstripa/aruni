@@ -11,8 +11,10 @@ func xrayConfig(link string,local int)(object,string,error){
  case "ws":stream["wsSettings"]=object{"path":q.Get("path"),"headers":object{"Host":q.Get("host")}}
  case "grpc":stream["grpcSettings"]=object{"serviceName":q.Get("serviceName"),"multiMode":q.Get("mode")=="multi"}
  default:return nil,"",errors.New("unsupported VLESS transport")}
- encryption:=q.Get("encryption");if encryption==""{encryption="none"};user:=object{"id":u.User.Username(),"encryption":encryption};if flow:=q.Get("flow");flow!=""{user["flow"]=flow}
- out:=object{"tag":"proxy","protocol":"vless","settings":object{"vnext":[]any{object{"address":u.Hostname(),"port":port,"users":[]any{user}}}},"streamSettings":stream}
+ encryption:=q.Get("encryption");if encryption==""{encryption="none"}
+ settings:=object{"address":u.Hostname(),"port":port,"id":u.User.Username(),"encryption":encryption}
+ if flow:=q.Get("flow");flow!=""{settings["flow"]=flow}
+ out:=object{"tag":"proxy","protocol":"vless","settings":settings,"streamSettings":stream}
  return object{"log":object{"loglevel":"warning"},"inbounds":[]any{object{"listen":"127.0.0.1","port":local,"protocol":"socks","settings":object{"auth":"noauth","udp":false}}},"outbounds":[]any{out}},"xray",nil
 }
 func sudokuConfig(link string,port int)(object,string,error){

@@ -122,7 +122,10 @@ body .aruni-bookmarks-sidebar > .navigation-search {
 }
 .aruni-bookmarks-sidebar .bookmark-icon { background: transparent; color: var(--muted); margin: 0; }
 .bookmark-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.15; stroke-linejoin: round; }
-.bookmark-disclosure { flex: 0 0 9px; color: var(--muted); text-align: center; }
+.bookmark-disclosure { display: grid; place-items: center; flex: 0 0 10px; height: 16px; color: var(--muted); }
+.bookmark-disclosure svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+.bookmark-item[aria-expanded="true"] .bookmark-disclosure svg { transform: rotate(90deg); }
+.bookmark-icon .bookmark-folder-open { fill: color-mix(in srgb, currentColor 14%, transparent); }
 .aruni-bookmarks-sidebar .bookmark-item[aria-current=page],
 .bookmark-sections button[aria-pressed=true],
 .bookmark-action-menu button[aria-pressed=true] {

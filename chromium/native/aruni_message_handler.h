@@ -153,6 +153,7 @@ class AruniMessageHandler : public content::WebUIMessageHandler,
   void FileSelectionCanceled() override;
   void OnBrowsingDataRemoverDone(uint64_t failed_data_types) override;
   void BookmarkModelChanged() override;
+  void BookmarkNodeFaviconChanged(const bookmarks::BookmarkNode*) override;
   void BookmarkModelBeingDeleted() override;
   void ReadingListModelLoaded(const ReadingListModel*) override;
   void ReadingListDidApplyChanges(ReadingListModel*) override;

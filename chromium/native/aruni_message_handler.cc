@@ -888,18 +888,20 @@ bool LooksLikeWebAddress(std::string_view text, const GURL& fixed) {
          fixed.host().find('.') != std::string_view::npos;
 }
 
+std::string FaviconDataUrl(const gfx::Image& image) {
+  const auto png = image.As1xPNGBytes();
+  if (!png || png->size() == 0) return {};
+  return base::StrCat(
+      {"data:image/png;base64,", base::Base64Encode(base::span(*png))});
+}
+
 std::string TabFavicon(content::WebContents* contents) {
   auto* driver = favicon::ContentFaviconDriver::FromWebContents(contents);
   // Aruni: show no favicon for the home page; avoid Chromium's NTP logo.
   if (!driver || !driver->FaviconIsValid() || IsAruniHome(contents->GetVisibleURL())) {
     return {};
   }
-  const auto png = driver->GetFavicon().As1xPNGBytes();
-  if (!png || png->size() == 0) {
-    return {};
-  }
-  return base::StrCat(
-      {"data:image/png;base64,", base::Base64Encode(base::span(*png))});
+  return FaviconDataUrl(driver->GetFavicon());
 }
 
 std::vector<ProfileAttributesEntry*> VisibleProfiles() {
@@ -1007,7 +1009,8 @@ bookmarks::BookmarkModel* BookmarkModelFor(Profile* profile) {
   return model && model->loaded() ? model : nullptr;
 }
 
-void AppendBookmarks(const bookmarks::BookmarkNode& folder,
+void AppendBookmarks(bookmarks::BookmarkModel& model,
+                     const bookmarks::BookmarkNode& folder,
                      int parent_id,
                      base::ListValue& rows) {
   int order = 0;
@@ -1024,9 +1027,13 @@ void AppendBookmarks(const bookmarks::BookmarkNode& folder,
     row.Set("title", base::UTF16ToUTF8(child->GetTitle()));
     row.Set("url", child->url().spec());
     row.Set("createdAt", child->date_added().InMillisecondsFSinceUnixEpoch());
+    if (child->is_url()) {
+      auto favicon = FaviconDataUrl(model.GetFavicon(child.get()));
+      if (!favicon.empty()) row.Set("favicon", std::move(favicon));
+    }
     rows.Append(std::move(row));
     if (child->is_folder()) {
-      AppendBookmarks(*child, id, rows);
+      AppendBookmarks(model, *child, id, rows);
     }
   }
 }
@@ -1034,7 +1041,7 @@ void AppendBookmarks(const bookmarks::BookmarkNode& folder,
 base::ListValue ReadBookmarks(bookmarks::BookmarkModel* model) {
   base::ListValue rows;
   if (model) {
-    AppendBookmarks(*model->bookmark_bar_node(), 0, rows);
+    AppendBookmarks(*model, *model->bookmark_bar_node(), 0, rows);
   }
   return rows;
 }
@@ -4693,6 +4700,10 @@ void AruniMessageHandler::OnTabChangedAt(tabs::TabInterface*, TabChangeType) {
 }
 
 void AruniMessageHandler::BookmarkModelChanged() {
+  ScheduleState();
+}
+
+void AruniMessageHandler::BookmarkNodeFaviconChanged(const bookmarks::BookmarkNode*) {
   ScheduleState();
 }
 

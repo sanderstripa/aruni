@@ -114,12 +114,14 @@
     renderMenu();
     menuSearch.focus();
   }
-  function icon(row){
+  function icon(row,open=false){
     const n=el('span','bookmark-icon',nativeBookmarks?'':row.type==='folder'?'▱':(row.title||row.url||'•').trim().slice(0,1).toLocaleUpperCase());
     if(nativeBookmarks){
       n.setAttribute('aria-hidden','true');
       n.innerHTML=row.type==='folder'
-        ? '<svg viewBox="0 0 16 16"><path d="M1.5 4.5h5l1.5 1.7h6.5v6.3h-13z"/></svg>'
+        ? open
+          ? '<svg viewBox="0 0 16 16" class="bookmark-folder-open"><path d="M2 12.5V4.8A1.3 1.3 0 0 1 3.3 3.5h3l1.6 1.7h4A1.3 1.3 0 0 1 13.2 6.5v.7M2 12.5l1.7-5.3h10.8l-1.6 4.7a1 1 0 0 1-1 .6Z"/></svg>'
+          : '<svg viewBox="0 0 16 16"><path d="M2 4.8A1.3 1.3 0 0 1 3.3 3.5h3l1.6 1.7h4.8A1.3 1.3 0 0 1 14 6.5v4.7a1.3 1.3 0 0 1-1.3 1.3H3.3A1.3 1.3 0 0 1 2 11.2Z"/></svg>'
         : '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2a9 9 0 0 1 0 12 9 9 0 0 1 0-12z"/></svg>';
     }
     if(row.type==='folder')return n;
@@ -509,7 +511,16 @@
       if(row.type==='folder'){
         const open=expanded.has(row.id)&&nested;
         control.setAttribute('aria-expanded',String(open));
-        control.prepend(el('span','bookmark-disclosure',open?'⌄':'›'));
+        const disclosure=el('span','bookmark-disclosure');
+        disclosure.setAttribute('aria-hidden','true');
+        const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        const chevron=document.createElementNS(svg.namespaceURI,'path');
+        svg.setAttribute('viewBox','0 0 12 12');
+        chevron.setAttribute('d','m4.5 2.5 3.5 3.5-3.5 3.5');
+        svg.append(chevron);
+        disclosure.append(svg);
+        if(open)control.querySelector('.bookmark-icon').replaceWith(icon(row,true));
+        control.prepend(disclosure);
         control.onclick=()=>{
           if(!nested)return openMenu(row.id);
           if(open)expanded.delete(row.id);else expanded.add(row.id);

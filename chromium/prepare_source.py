@@ -1030,6 +1030,30 @@ def _aruni_fixes_1089(writes, originals):
     # Chromium's own startup prompts (default-browser modal, then the pin and
     # PDF infobars chained after it) are not Aruni UI. Settings keeps the
     # explicit "Default browser" action.
+    name = "chrome/browser/ui/views/session_crashed_bubble_view.cc"
+    text = replace_once(originals[name], '#include "ui/base/buildflags.h"',
+        '#include "ui/base/base_window.h"\n#include "ui/base/buildflags.h"')
+    text = replace_once(text,
+        '  // TODO(webium): WebUI browser does not use BrowserView. Make an WebUI anchor\n'
+        '  // for the bubble.\n'
+        '  if (!browser_view) {\n    return nullptr;\n  }\n\n'
+        '  auto* control = browser_view->toolbar_button_provider()->GetAppMenuControl();',
+        '  ui::BaseWindow* webui_window = browser_view ? nullptr : browser->GetWindow();\n'
+        '  if (!browser_view && (!webui_window || !webui_window->GetNativeWindow())) {\n'
+        '    return nullptr;\n  }\n\n'
+        '  auto* control = browser_view\n'
+        '      ? browser_view->toolbar_button_provider()->GetAppMenuControl()\n'
+        '      : nullptr;')
+    writes[name] = replace_once(text,
+        '  views::BubbleDialogDelegate* bubble_ptr = bubble.get();',
+        '  if (webui_window) {\n'
+        '    // The WebUI toolbar has no Views app-menu button to anchor to.\n'
+        '    const auto bounds = webui_window->GetBounds();\n'
+        '    bubble->set_parent_window(webui_window->GetNativeWindow());\n'
+        '    bubble->SetAnchorRect(gfx::Rect(bounds.right() - 24, bounds.y() + 40, 1, 1));\n'
+        '  }\n'
+        '  views::BubbleDialogDelegate* bubble_ptr = bubble.get();').encode()
+
     name = "chrome/browser/ui/startup/infobar_utils.cc"
     writes[name] = replace_once(originals[name],
         '  if (is_first_run == chrome::startup::IsFirstRun::kNo) {\n',

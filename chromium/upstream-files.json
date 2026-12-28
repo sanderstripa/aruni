@@ -208,6 +208,7 @@
   "chrome/browser/ui/views/permissions/permission_prompt_factory.cc": "054db9add772e20c2a5944a2f8f92400129fcc8a11a47e35aadb0e43e1580607",
   "testing/variations/fieldtrial_testing_config.json": "f0e4783cd2f3dfcde8775ee86dfbbbe21412ec60bc193dc14f5402e5c5729166",
   "chrome/browser/ui/startup/infobar_utils.cc": "bc4f762352f3de80d2e58714d03546e40dc7a2c7040834eab4c2e69e34bc33e6",
+  "chrome/browser/ui/views/session_crashed_bubble_view.cc": "eec8091dd4afc863c015227509d54e9ff3006c8985a492033df9509d825ba937",
   "chrome/browser/profiles/profile_impl.cc": "9532cfc5008f09aa37463315041a3ce7d17711fc048dd2bdc781f18ae4f7f83b",
   "chrome/browser/file_select_helper.cc": "588b06f01367e51e7a29e792f4648c712460ef640307e0e46b050989ae3b230c",
   "chrome/browser/BUILD.gn": "eba6ecf3b28dee1beb96ab52f704fc12a25ed336bb30e2aeb00192e7bbf1dcf7",

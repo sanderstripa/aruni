@@ -2,6 +2,7 @@
   'use strict';
   // 24-unit grid; 1.5-unit rounded stroke; monochrome currentColor.
   const paths={
+    history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     folder:'<path d="M2 6h8l2 2h10v12H2z"/>',
     weather:'<path d="M6 17a4 4 0 1 1 1-8 6 6 0 0 1 11 2 3 3 0 0 1 0 6z"/>',
     leaf:'<path d="M4 20 16 8M6 18Q0 5 21 3Q20 23 6 18"/>',

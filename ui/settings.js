@@ -77,7 +77,10 @@
   const [permissions,exceptions,ads,historyGroup,siteData,passwords]=old.sites.groups;
   permissions.rows.push(...exceptions.rows);
   permissions.ru='Разрешения сайтов';
-  old.sites.groups=[permissions,ads,group('История браузера','Browsing history',historyGroup.rows.slice(0,4)),
+  const historySection={id:'history',ru:'История',en:'History',
+    hint:'Последние посещения и поиск по истории.',enHint:'Recent visits and history search.',
+    groups:[group('Параметры истории','History preferences',historyGroup.rows.slice(0,3))]};
+  old.sites.groups=[permissions,ads,
     group('Управление данными','Manage data',[...historyGroup.rows.slice(4),...siteData.rows,...passwords.rows])];
   performance.groups[0].rows[0].type='segments';
   performance.groups.unshift(group('Использование ресурсов','Resource usage',[
@@ -198,7 +201,7 @@
       operation='check';
     }finally{clearInterval(timer);updateBusy=false;refreshUpdate()}
   }
-  sections.splice(0,sections.length,old.general,old.interface,old.tabs,old.search,old.sites,old.vpn,mcp,reading,translation,extensions,performance,old.profiles,old.updates);
+  sections.splice(0,sections.length,old.general,old.interface,old.tabs,old.search,historySection,old.sites,old.vpn,mcp,reading,translation,extensions,performance,old.profiles,old.updates);
   document.querySelector('.search-box').prepend(icon('search'));
   for(const id of ['closeSettings','clearSearch','closeAction'])$(id).replaceChildren(icon('close'));
   function get(r){if(r.key==='startupMode'&&r.type==='toggle')return current.settings.startupMode==='continue';if(r.field)return current[r.store][r.field];if(r.key==='bookmarksBarMode'&&current.settings.bookmarksBarPosition==='hidden')return 'never';if(r.store==='permissions')return current.rules.defaults[r.key];if(r.store==='blocking')return current.rules.blocking.enabled;return current[r.store][r.key];}
@@ -389,6 +392,81 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
   }
 
 
+  async function openHistoryTab(clear=false){
+    await window.browserShell.openHistory(clear);
+    await requestClose();
+  }
+  function renderHistory(content){
+    const card=el('article',undefined,'card settings-history');
+    const controls=el('div',undefined,'settings-history-controls');
+    const search=el('input');search.type='search';
+    search.placeholder=t('Поиск по названию или адресу','Search titles or URLs');
+    search.setAttribute('aria-label',search.placeholder);
+    const status=el('p');status.setAttribute('role','status');
+    const list=el('div');
+    let revision=0,timer;
+    async function load(){
+      const request=++revision;
+      try{
+        const rows=await invoke('history.query',{search:search.value.trim()});
+        if(request!==revision||!card.isConnected)return;
+        list.replaceChildren();
+        status.textContent=rows.length?'':search.value.trim()?t('Ничего не найдено','No results found'):t('История пока пуста','No history yet');
+        let day;
+        const dateFormat=new Intl.DateTimeFormat(t('ru','en'),{dateStyle:'long'});
+        const timeFormat=new Intl.DateTimeFormat(t('ru','en'),{timeStyle:'short'});
+        for(const row of rows){
+          const date=dateFormat.format(row.visited);
+          if(date!==day){list.append(el('h3',date));day=date;}
+          const item=el('div',undefined,'row');
+          const info=el('span');
+          const link=el('a',row.title||row.url);link.href=row.url;
+          link.onclick=async event=>{
+            event.preventDefault();
+            try{await window.browserShell.openTab(row.url);await requestClose();}catch(error){report(error);}
+          };
+          info.append(link,el('small',row.url));
+          const remove=button(t('Удалить','Remove'),async()=>{
+            await invoke('history.remove',{url:row.url,stamp:row.stamp});
+            await load();
+          });
+          remove.setAttribute('aria-label',t('Удалить посещение: ','Remove visit: ')+(row.title||row.url));
+          item.append(info,el('small',timeFormat.format(row.visited)),remove);
+          list.append(item);
+        }
+      }catch{
+        if(request!==revision||!card.isConnected)return;
+        list.replaceChildren();
+        status.textContent=t('Не удалось загрузить историю.','Could not load history.');
+      }
+    }
+    search.oninput=()=>{++revision;clearTimeout(timer);timer=setTimeout(load,180);};
+    const clear=button(t('Очистить историю…','Clear history…'),()=>dialog(t('Очистить историю','Clear history'),box=>{
+      const label=el('label',t('Период','Time range'));
+      const range=el('select');
+      for(const [value,ru,en] of [['hour','Последний час','Last hour'],['day','Последние 24 часа','Last 24 hours'],['week','Последние 7 дней','Last 7 days'],['month','Последние 4 недели','Last 4 weeks'],['all','Всё время','All time']]){
+        range.add(new Option(t(ru,en),value));
+      }
+      label.append(range);
+      const confirm=button(t('Удалить посещения','Delete visits'),async()=>{
+        confirm.disabled=true;
+        try{await invoke('history.clear',{range:range.value});$('actionDialog').close();await load();}
+        catch{$('actionMessage').textContent=t('Не удалось очистить историю.','Could not clear history.');}
+        finally{confirm.disabled=false;}
+      });
+      box.append(label,confirm);
+    }));
+    controls.append(search,button(t('Вся история','Full history'),()=>openHistoryTab()),clear);
+    card.append(controls,status,list);
+    content.append(card);
+    if(state.incognito){
+      controls.hidden=true;
+      status.textContent=t('История недоступна в инкогнито.','History is unavailable in incognito.');
+    }else{
+      status.textContent=t('Загрузка истории…','Loading history…');
+      void load();
+    }
+  }
   function renderSection(){interfacePreview=null;const content=$('sectionContent');content.replaceChildren();const s=sections.find(x=>x.id===section);if(!s)return;const h=el('header',undefined,'section-heading');const words=el('div');words.append(el('p',t(s.hint,s.enHint)));h.append(icon(s.id),words);if(section==='about'){
       const logo=el('img');logo.src='aruni-icon-new.png';logo.width=76;logo.height=76;logo.alt='';
       h.classList.add('about-hero');
@@ -396,6 +474,7 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
       if(state.update?.aruni)h.append(el('p',state.update.aruni+' Developer Preview'));
     }
     content.append(h);
+    if(section==='history')renderHistory(content);
     for(const g of s.groups){if(g.rows.some(r=>r.key==='checkUpdates')){
       const updates=el('div',undefined,'row about-updates');updates.id='control-settings-checkUpdates';updates.tabIndex=-1;
       const status=el('small','');status.setAttribute('role','status');
@@ -546,7 +625,7 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
   function showSearch(){scheduleExtensions();resizePanel();window.aruniMotion.cancel();const query=$('settingsSearch').value.trim().toLowerCase().replaceAll('ё','е');$('clearSearch').hidden=!query;$('searchResults').hidden=!query;$('homeCards').hidden=!!query||!!section;$('sectionContent').hidden=!!query||!section;if(!query)return;const box=$('searchResults');box.replaceChildren();const results=index.filter(x=>query.split(/\s+/).every(word=>x.hay.includes(word)));for(const r of results){const b=button('',()=>openSection(r.section,r.key),'result');const text=el('span');text.append(el('strong',r.title),el('small',r.path));b.append(icon(r.section),text);box.append(b);}if(!results.length)box.append(el('p',t('Ничего не найдено','No settings found'),'note'));}
   async function requestClose(){window.aruniMotion.cancel();await queue;await invoke('close').catch(report);}
   function dialog(title,build){$('actionTitle').textContent=title;$('actionMessage').textContent='';$('actionContent').replaceChildren();build($('actionContent'));if(!$('actionDialog').open)$('actionDialog').showModal();}
-  async function runAction(key){if(key==='optimizeNow'){await window.browserShell.optimizeBackgroundTabs();$('dataMessage').textContent=t('Оптимизация фоновых вкладок запущена.','Background tab optimization has started.');return;}if(key==='history'||key==='clearData')return window.browserShell.openHistory(key==='clearData');if(key==='defaultBrowser')return invoke('defaultBrowser');if(key==='chooseFolder'){const path=await invoke('chooseFolder');if(path){current.settings.downloadPath=path;changed();renderSection();}return;}if(key==='openFolder')return invoke('openFolder');if(key==='incognito')return window.browserShell.newIncognito();if(key==='parseVpn'){const parsed=window.aruniParseVpnKey(current.vpn.link);Object.assign(current.vpn,parsed);changed();dialog(t('Ключ распознан','Key parsed'),box=>{for(const [ru,en,value] of [['Протокол','Protocol',parsed.protocol],['Сервер','Server',parsed.address],['Название из ключа','Label from key',parsed.region]])box.append(el('p',t(ru,en)+': '+value));box.append(el('p',t('Конфигурация сохраняется автоматически.','Configuration is saved automatically.'),'note'));});return;}
+  async function runAction(key){if(key==='optimizeNow'){await window.browserShell.optimizeBackgroundTabs();$('dataMessage').textContent=t('Оптимизация фоновых вкладок запущена.','Background tab optimization has started.');return;}if(key==='history'||key==='clearData')return openHistoryTab(key==='clearData');if(key==='defaultBrowser')return invoke('defaultBrowser');if(key==='chooseFolder'){const path=await invoke('chooseFolder');if(path){current.settings.downloadPath=path;changed();renderSection();}return;}if(key==='openFolder')return invoke('openFolder');if(key==='incognito')return window.browserShell.newIncognito();if(key==='parseVpn'){const parsed=window.aruniParseVpnKey(current.vpn.link);Object.assign(current.vpn,parsed);changed();dialog(t('Ключ распознан','Key parsed'),box=>{for(const [ru,en,value] of [['Протокол','Protocol',parsed.protocol],['Сервер','Server',parsed.address],['Название из ключа','Label from key',parsed.region]])box.append(el('p',t(ru,en)+': '+value));box.append(el('p',t('Конфигурация сохраняется автоматически.','Configuration is saved automatically.'),'note'));});return;}
     if(key==='vpnStatus'){const result=await window.vpn.send('status');dialog(t('Состояние VPN','VPN status'),box=>{box.append(el('p',result?.error||t(result?.connected?'Подключён':'Отключён',result?.connected?'Connected':'Disconnected')));});return;}
     if(key==='siteData')return window.aruniSettingsData.siteData();
     if(key==='videoOptions')return window.aruniVideoSettings.open();

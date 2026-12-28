@@ -4241,6 +4241,83 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
     return;
   }
 #if BUILDFLAG(IS_WIN)
+  if (action == "settings.history.query" || action == "settings.history.remove" ||
+      action == "settings.history.clear") {
+    auto* profile = browser_->GetProfile();
+    auto* history = profile->IsOffTheRecord() ? nullptr :
+        HistoryServiceFactory::GetForProfile(profile, ServiceAccessType::EXPLICIT_ACCESS);
+    if (!history || !payload.is_dict()) {
+      fail("History is unavailable");
+      return;
+    }
+    const auto& options = payload.GetDict();
+    if (action == "settings.history.query") {
+      const auto* search = options.FindString("search");
+      history::QueryOptions query;
+      query.max_count = 80;
+      query.duplicate_policy = history::QueryOptions::KEEP_ALL_DUPLICATES;
+      history->QueryHistory(
+          search ? base::UTF8ToUTF16(search->substr(0, 2048)) : std::u16string(), query,
+          base::BindOnce([](base::WeakPtr<AruniMessageHandler> self, base::Value id,
+                            history::QueryResults results) {
+            if (!self) return;
+            base::ListValue rows;
+            for (const auto& visit : results) {
+              if (!visit.url().SchemeIsHTTPOrHTTPS() || visit.url().has_username() ||
+                  visit.url().has_password()) continue;
+              base::DictValue row;
+              row.Set("url", visit.url().spec());
+              row.Set("title", visit.title());
+              row.Set("visited", visit.visit_time().InMillisecondsFSinceUnixEpochIgnoringNull());
+              row.Set("stamp", base::NumberToString(
+                  visit.visit_time().ToDeltaSinceWindowsEpoch().InMicroseconds()));
+              rows.Append(std::move(row));
+            }
+            self->Reply(id, true, base::Value(std::move(rows)));
+          }, weak_factory_.GetWeakPtr(), id.Clone()), &history_queries_);
+      return;
+    }
+    if (!profile->GetPrefs()->GetBoolean(prefs::kAllowDeletingBrowserHistory)) {
+      fail("Deleting browser history is disabled");
+      return;
+    }
+    base::Time begin, end;
+    std::set<GURL> urls;
+    if (action == "settings.history.remove") {
+      const auto* address = options.FindString("url");
+      const auto* stamp = options.FindString("stamp");
+      const GURL url(address ? *address : "");
+      int64_t micros = 0;
+      if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS() || !stamp ||
+          !base::StringToInt64(*stamp, &micros) || micros <= 0 ||
+          micros >= base::Time::Now().ToDeltaSinceWindowsEpoch().InMicroseconds()) {
+        fail("Invalid history visit");
+        return;
+      }
+      urls.insert(url);
+      begin = base::Time::FromDeltaSinceWindowsEpoch(base::Microseconds(micros));
+      end = begin + base::Microseconds(1);
+    } else {
+      const auto* range = options.FindString("range");
+      end = base::Time::Now();
+      if (range && *range == "hour") begin = end - base::Hours(1);
+      else if (range && *range == "day") begin = end - base::Days(1);
+      else if (range && *range == "week") begin = end - base::Days(7);
+      else if (range && *range == "month") begin = end - base::Days(28);
+      else if (!range || *range != "all") {
+        fail("Invalid history time range");
+        return;
+      } else {
+        end = base::Time();
+      }
+    }
+    history->ExpireHistoryBetween(
+        urls, std::nullopt, begin, end, /*user_initiated=*/true,
+        base::BindOnce([](base::WeakPtr<AruniMessageHandler> self, base::Value id) {
+          if (self) self->Reply(id, true, base::Value());
+        }, weak_factory_.GetWeakPtr(), id.Clone()), &history_queries_);
+    return;
+  }
   if (action == "browser.history.open") {
     const GURL url(payload.is_bool() && payload.GetBool()
                        ? "chrome://history/aruni/history.html?clear"

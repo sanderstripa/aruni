@@ -34,6 +34,14 @@ body[data-host=overlay]{padding:0;background:transparent}body[data-host=overlay]
 
 .extension-help{font:var(--type-settingsCaption);color:var(--muted)}.extension-help summary{cursor:pointer;padding:6px 0}.extension-help .note{margin:6px 0}
 
+.settings-history-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px}
+.settings-history-controls[hidden]{display:none}
+.settings-history-controls input{flex:1 1 200px;min-width:0}
+.settings-history>p{margin:0 12px 12px}
+.settings-history>p:empty{display:none}
+.settings-history .row>span{min-width:0;flex:1;overflow:hidden}
+.settings-history .row a,.settings-history .row>span small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
 /* Import dialog layout adapted from Chromium settings/people_page/import_data_dialog. */
 dialog.browser-import-dialog {width:min(480px,calc(100vw - 32px));overflow:auto;border-radius:16px;padding:24px}
 .chromium-import-selector {display:grid;gap:6px;margin-bottom:12px}

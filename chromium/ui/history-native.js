@@ -51,7 +51,10 @@ async function queryHistory({search, begin, end, offset}) {
   const key = JSON.stringify([search, begin, end]);
   if (!offset || activeQuery?.key !== key) {
     activeQuery = {key, begin, end, rows: [], entries: new Map(), finished: false};
-    const {results} = await handler.queryHistory(search, pageSize, begin || null, true, true);
+    const mojoTime = ms => ({internalValue: BigInt(ms) * 1000n + 11644473600000000n});
+    const {results} = await handler.queryHistory(
+        search, pageSize, begin ? mojoTime(begin) : null,
+        end < 864e13 ? mojoTime(end) : null, true, true, [], '');
     appendResult(activeQuery, results);
   }
   while (activeQuery.rows.length <= offset + pageSize && !activeQuery.finished) {
@@ -95,3 +98,4 @@ window.aruniHistoryRequest = ({request, onSuccess, onFailure}) => {
 };
 
 await import('./history.js');
+callbacks.onHistoryDeleted.addListener(() => window.dispatchEvent(new Event('aruni-history-deleted')));

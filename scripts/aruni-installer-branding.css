@@ -1,8 +1,18 @@
 :root[data-product="aruni"][data-theme="light"] {
-  --bg: color-mix(in srgb, white 95%, #69a8ed);
+  --bg: #f8fbfe;
 }
 
 html[data-product="aruni"] #languageStep #languageEyebrow { display: none; }
+
+html[data-product="aruni"] #languageStep h1::before {
+  content: "";
+  display: inline-block;
+  width: 36px;
+  height: 36px;
+  margin-inline-end: 10px;
+  vertical-align: middle;
+  background: url("assets/aruni-brand.png") center / contain no-repeat;
+}
 
 html[data-product="aruni"] #languageStep .ribbon {
   width: 860px;

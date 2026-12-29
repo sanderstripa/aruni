@@ -11,6 +11,13 @@ $config=Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
 $config.version=$version
 $config.chromiumDistribution=$chromium
 ($config | ConvertTo-Json -Depth 8) + "`n" | Set-Content -LiteralPath $configPath -Encoding utf8NoBOM
+$themePath=Join-Path $CoreRoot 'core/web/aruni-theme.css'
+$theme=Get-Content -LiteralPath $themePath -Raw
+$branding=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'aruni-installer-branding.css') -Raw
+$marker='/* Aruni release branding */'
+$previous=$theme.IndexOf($marker,[StringComparison]::Ordinal)
+if($previous -ge 0){$theme=$theme.Substring(0,$previous)}
+Set-Content -LiteralPath $themePath -Encoding utf8NoBOM -NoNewline -Value ($theme.TrimEnd()+"`n`n$marker`n"+$branding)
 $reviewPath=Join-Path $CoreRoot 'ui-review.cjs'
 if(Test-Path -LiteralPath $reviewPath){
  $review=Get-Content -LiteralPath $reviewPath -Raw

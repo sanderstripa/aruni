@@ -1,0 +1,22 @@
+:root[data-product="aruni"][data-theme="light"] {
+  --bg: color-mix(in srgb, white 95%, #69a8ed);
+}
+
+html[data-product="aruni"] #languageStep #languageEyebrow { display: none; }
+
+html[data-product="aruni"] #languageStep .ribbon {
+  width: 860px;
+  height: auto;
+  top: -85px;
+  left: 230px;
+  right: auto;
+  transform: none !important;
+}
+
+html[data-product="aruni"] .shell > header,
+html[data-product="aruni"] .shell > footer {
+  position: relative;
+  z-index: 2;
+}
+
+html[data-product="aruni"] .shell > footer { border-top: 1px solid var(--line); }

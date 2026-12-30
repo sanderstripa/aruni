@@ -216,7 +216,7 @@ void ReadOrUpdate(base::WeakPtr<Profile> profile,
       const auto* id = row ? row->FindString("id") : nullptr;
       const auto* link = row ? row->FindString("link") : nullptr;
       if (id && *id == *selection && link &&
-          (link->starts_with("vless://") || link->starts_with("sudoku://"))) {
+          (link->starts_with("vless://") || (link->starts_with("tsudoku://") || link->starts_with("sudoku://")))) {
         base::DictValue request;
         request.Set("profileId", *id);
         request.Set("url", *link);
@@ -240,7 +240,7 @@ bool HandleVpnRequest(Profile* profile,
     const auto* protocol = options ? options->FindString("protocol") : nullptr;
     if (profile->IsOffTheRecord() || !link || link->size() > 16384 || !protocol ||
         !((*protocol == "vless" && link->starts_with("vless://")) ||
-          (*protocol == "sudoku" && link->starts_with("sudoku://")))) {
+          (*protocol == "tsudoku" && (link->starts_with("tsudoku://") || link->starts_with("sudoku://"))))) {
       std::move(reply).Run(Failure("Invalid VPN key"));
       return true;
     }

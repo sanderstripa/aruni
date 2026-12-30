@@ -77,7 +77,7 @@ def pack(chrome_bin: Path, vpn: Path, adblock: Path, speech: Path, output: Path)
     required = {
         "Aruni.exe", "aruni-settings.exe", f"{version}/chrome.dll", f"{version}/icudtl.dat",
         f"{version}/resources.pak", "vpn/native-host/AruniVpnHost.exe",
-        "vpn/native-host/xray/xray.exe", "vpn/native-host/sudoku/sudoku.exe",
+        "vpn/native-host/xray/xray.exe", "vpn/native-host/tsudoku/tsudoku.exe",
         "vpn/native-host/components.json", "aruni_adblock.dll",
         "aruni_home_speech.dll", "ui/speech/ggml-tiny.bin",
     }

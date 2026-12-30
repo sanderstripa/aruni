@@ -20,8 +20,8 @@
   if(host.dataset.ready)return;host.dataset.ready='true';
   const ui=window.aruniSettings,{el,t,button}=ui;
   const readStatuses=[];
-  for(const id of ['xray','sudoku']){
-   const card=el('section',undefined,'component-card'),heading=el('h4',id==='xray'?'Xray':'Sudoku'),installed=el('p',t('Определение версии…','Reading installed version…'),'note'),latest=el('p',t('Стабильная: — · Предварительная: —','Stable: — · Preview: —'),'note'),note=el('p','','note'),error=el('p','','note error'),actions=el('div',undefined,'component-actions'),select=el('select'),custom=el('input');
+  for(const id of ['xray','tsudoku']){
+   const card=el('section',undefined,'component-card'),heading=el('h4',id==='xray'?'Xray':'TSudoku'),installed=el('p',t('Определение версии…','Reading installed version…'),'note'),latest=el('p',t('Стабильная: — · Предварительная: —','Stable: — · Preview: —'),'note'),note=el('p','','note'),error=el('p','','note error'),actions=el('div',undefined,'component-actions'),select=el('select'),custom=el('input');
    select.setAttribute('aria-label',t('Версия компонента','Component release'));select.disabled=true;custom.type='text';custom.placeholder='v…';custom.hidden=true;custom.setAttribute('aria-label',t('Тег версии','Release tag'));
    let snapshot={},releases=[],busy=false,operation=0;
    function state(value){snapshot={...snapshot,...value,error:value.error||''};value=snapshot;installed.textContent=t('Установлена: ','Installed: ')+(value.installed||t('Не определена','Unknown'));latest.replaceChildren(...[t('Стабильная: ','Stable: ')+(value.latestStable||'—'),t('Предварительная: ','Preview: ')+(value.latestPreview||'—')].map(label=>el('span',label)));rollback.disabled=busy||!value.previous;rollback.title=value.previous?t('Вернуть ','Restore ')+value.previous:'';if(value.error)error.textContent=value.error;}

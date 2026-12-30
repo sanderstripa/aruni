@@ -23,7 +23,7 @@ import (
 
 type source struct{ Repo, Archive, Exe string }
 
-var sources = map[string]source{"xray": {"XTLS/Xray-core", "Xray-windows-64.zip", "xray.exe"}, "sudoku": {"SUDOKU-ASCII/sudoku", "sudoku-windows-amd64.zip", "sudoku.exe"}}
+var sources = map[string]source{"xray": {"XTLS/Xray-core", "Xray-windows-64.zip", "xray.exe"}, "tsudoku": {"SUDOKU-ASCII/tsudoku", "tsudoku-windows-amd64.exe", "tsudoku.exe"}}
 
 type generation struct {
 	Version, Slot, SHA256 string
@@ -262,9 +262,22 @@ func installComponent(id, version string) (object, error) {
 	if !strings.EqualFold(hex.EncodeToString(sum[:]), expected) {
 		return nil, errors.New("download SHA-256 mismatch")
 	}
-	files, e := extractComponent(archive, source.Exe)
-	if e != nil {
-		return nil, e
+	var files map[string][]byte
+	if id == "tsudoku" {
+		binary, err := pe.NewFile(bytes.NewReader(archive))
+		if err != nil {
+			return nil, errors.New("invalid TSudoku executable")
+		}
+		defer binary.Close()
+		if binary.Machine != pe.IMAGE_FILE_MACHINE_AMD64 || binary.Characteristics&pe.IMAGE_FILE_EXECUTABLE_IMAGE == 0 {
+			return nil, errors.New("TSudoku asset is not a Windows x64 executable")
+		}
+		files = map[string][]byte{source.Exe: archive}
+	} else {
+		files, e = extractComponent(archive, source.Exe)
+		if e != nil {
+			return nil, e
+		}
 	}
 	unlock, e := updateLock()
 	if e != nil {

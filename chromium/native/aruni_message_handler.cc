@@ -2839,7 +2839,7 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
     const auto* component = options ? options->FindString("component") : nullptr;
     const auto* operation = options ? options->FindString("operation") : nullptr;
     const auto* version = options ? options->FindString("version") : nullptr;
-    if (!component || (*component != "xray" && *component != "sudoku") ||
+    if (!component || (*component != "xray" && *component != "tsudoku") ||
         !operation || (*operation != "status" && *operation != "list" &&
                        *operation != "install" && *operation != "rollback") ||
         (version && version->size() > 80)) {

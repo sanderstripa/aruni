@@ -6,5 +6,5 @@
  async function configure(){await call('__openVpnSettings')}
  $('configure').onclick=configure;$('settingsBtn').onclick=configure;
  $('primaryAction').onclick=async()=>{if(busy)return;const was=connected;busy=true;display({connected:was});try{const r=await call(was?'disconnect':'connect');busy=false;display(r)}catch(e){busy=false;display({error:e.message})}};
- (async()=>{try{const s=await call('__settingsGet');document.documentElement.dataset.theme=s.theme==='system'?'':s.theme||'';$('serverName').textContent=s.region||s.address||(s.link?'Сохранённое подключение':'Нет ключа подключения');$('protocolName').textContent=s.protocol==='sudoku'?'Sudoku':'VLESS · Xray';display(await call('status'))}catch(e){display({error:e.message})}})();
+ (async()=>{try{const s=await call('__settingsGet');document.documentElement.dataset.theme=s.theme==='system'?'':s.theme||'';$('serverName').textContent=s.region||s.address||(s.link?'Сохранённое подключение':'Нет ключа подключения');$('protocolName').textContent=s.protocol==='tsudoku'?'TSudoku':'VLESS · Xray';display(await call('status'))}catch(e){display({error:e.message})}})();
 })();

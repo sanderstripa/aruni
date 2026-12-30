@@ -6,11 +6,11 @@
     "url": "https://github.com/XTLS/Xray-core/releases/download/v26.10.31/Xray-windows-64.zip",
     "sha256": "2e04a9995a6f2ad1b28c0bb25c708ecb2695e43a1c9c7889c4b6ac2b48cf7a6a"
   },
-  "sudoku": {
-    "repository": "SUDOKU-ASCII/sudoku",
-    "version": "v0.5.2-2",
-    "archive": "sudoku-windows-amd64.zip",
-    "url": "https://github.com/SUDOKU-ASCII/sudoku/releases/download/v0.5.2-2/sudoku-windows-amd64.zip",
-    "sha256": "e861770e580452e3ef5c94bed3a15ed6a468b018b9a5b997255fa455c0ae3d60"
+  "tsudoku": {
+    "repository": "SUDOKU-ASCII/tsudoku",
+    "version": "v2.0.0",
+    "archive": "tsudoku-windows-amd64.exe",
+    "url": "https://github.com/SUDOKU-ASCII/tsudoku/releases/download/v2.0.0/tsudoku-windows-amd64.exe",
+    "sha256": "384192c87850a5bb5dcf47c9f0313e3205cb86b3afd9f5a9a3ed2c83544c9125"
   }
 }

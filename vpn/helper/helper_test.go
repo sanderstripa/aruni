@@ -37,19 +37,15 @@ func TestVLESSPreservesTransports(t *testing.T) {
 		}
 	}
 }
-func TestSudokuPreservesShortLink(t *testing.T) {
-	key := object{"h": "2001:db8::1", "p": float64(443), "k": strings.Repeat("ab", 32), "a": "up_ascii_down_entropy", "e": "chacha20-poly1305", "x": true, "hm": "ws", "ht": true, "hh": "cdn.example", "hy": "/proxy", "hx": "on", "t": "x", "ts": []any{"one", "two"}}
-	raw, _ := json.Marshal(key)
-	cfg, engine, e := engineConfig("sudoku://"+base64.RawURLEncoding.EncodeToString(raw), 17890)
-	if e != nil || engine != "sudoku" {
-		t.Fatal(e)
+func TestTSudokuPreservesConnectionOptions(t *testing.T) {
+	key := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
+	link := "tsudoku://" + key + ":" + key + "@[2001:db8::1]:443?conns=2&listen=0.0.0.0:80"
+	config, engine, err := engineConfig(link, 17890)
+	if err != nil || engine != "tsudoku" {
+		t.Fatalf("TSudoku: engine=%s, error=%v", engine, err)
 	}
-	if cfg["server_address"] != "[2001:db8::1]:443" || cfg["enable_pure_downlink"] != false || cfg["ascii"] != "up_ascii_down_entropy" {
-		t.Fatal("Sudoku protocol options lost")
-	}
-	mask := cfg["httpmask"].(object)
-	if mask["tls"] != true || mask["multiplex"] != "on" || mask["path_root"] != "/proxy" {
-		t.Fatal("Sudoku HTTP mask lost")
+	if config["server"] != "[2001:db8::1]:443" || config["listen"] != "127.0.0.1:17890" || config["conns"] != float64(2) {
+		t.Fatal("TSudoku endpoint, listener or connection count is incorrect")
 	}
 }
 func TestRejectInvalidKeys(t *testing.T) {
@@ -188,7 +184,7 @@ func TestOfficialReleaseCatalog(t *testing.T) {
 	if os.Getenv("ARUNI_TEST_LIVE_RELEASES") != "1" {
 		t.Skip("explicit live GitHub catalog check")
 	}
-	for _, id := range []string{"xray", "sudoku"} {
+	for _, id := range []string{"xray", "tsudoku"} {
 		rows, err := catalog(id)
 		if err != nil || len(rows) == 0 {
 			t.Fatalf("%s official catalog: %v, %d releases", id, err, len(rows))
@@ -197,14 +193,6 @@ func TestOfficialReleaseCatalog(t *testing.T) {
 	}
 }
 
-func TestSudokuHTTPMaskModesAndRotation(t *testing.T) {
- for _,mode:=range []string{"legacy","stream","poll","auto","ws"}{for _,mux:=range []string{"off","auto","on"}{
-  key:=object{"h":"example.com","p":float64(8443),"k":strings.Repeat("ab",32),"a":"up_entropy_down_ascii","e":"aes-128-gcm","x":true,"t":"xpxvvpvv","ts":[]any{"xpxvvpvv","vvpxxvpv"},"hd":false,"hm":mode,"ht":true,"hh":"cdn.example.com","hx":mux,"hy":"/prefix","m":float64(9999)}
-  raw,_:=json.Marshal(key);cfg,_,err:=engineConfig("sudoku://"+base64.RawURLEncoding.EncodeToString(raw),17890)
-  if err!=nil{t.Fatal(err)};mask:=cfg["httpmask"].(object)
-  if str(mask,"mode")!=mode||str(mask,"multiplex")!=mux||mask["tls"]!=true||str(mask,"host")!="cdn.example.com"||str(mask,"path_root")!="/prefix"||cfg["enable_pure_downlink"]!=false||str(cfg,"ascii")!="up_entropy_down_ascii"||str(cfg,"aead")!="aes-128-gcm"||len(cfg["custom_tables"].([]any))!=2||cfg["local_port"]!=17890{t.Fatal("upstream short-link feature was dropped",mode,mux)}
- }}
-}
 func TestVLESSPostQuantumAndXHTTPDownload(t *testing.T) {
  link:="vless://12345678-1234-1234-1234-123456789abc@example.com:443?type=xhttp&security=tls&fp=chrome&alpn=h2%2Chttp%2F1.1&encryption=mlkem768x25519plus.native.0rtt.test&extra=%7B%22downloadSettings%22%3A%7B%22address%22%3A%22down.example.com%22%2C%22port%22%3A443%7D%2C%22xmux%22%3A%7B%22maxConcurrency%22%3A8%7D%7D"
  cfg,_,err:=engineConfig(link,17890);if err!=nil{t.Fatal(err)};out:=cfg["outbounds"].([]any)[0].(object);user:=out["settings"].(object)

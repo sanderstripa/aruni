@@ -5,7 +5,7 @@ $pins=Get-Content (Join-Path $source 'components-pin.json') -Raw | ConvertFrom-J
 New-Item -ItemType Directory -Force $Destination | Out-Null
 $tempRoot=if($env:RUNNER_TEMP){(Resolve-Path -LiteralPath $env:RUNNER_TEMP).Path}else{[IO.Path]::GetTempPath()}
 $stamps=@{}
-foreach($id in @('xray','sudoku')){
+foreach($id in @('xray','tsudoku')){
  $pin=$pins.$id
  if($pin.url -notmatch ('^https://github.com/'+[regex]::Escape($pin.repository)+'/releases/download/') -or $pin.sha256 -notmatch '^[a-f0-9]{64}$'){throw 'Invalid VPN component pin'}
  $temp=Join-Path $tempRoot ('aruni-core-'+[guid]::NewGuid().ToString('N'))
@@ -16,12 +16,18 @@ foreach($id in @('xray','sudoku')){
  try{
   $archive=Join-Path $temp 'core.zip';Invoke-WebRequest $pin.url -OutFile $archive
   if((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne $pin.sha256){throw "$id archive digest mismatch"}
-  $unpacked=Join-Path $temp 'expanded';Expand-Archive $archive $unpacked
+  $unpacked=Join-Path $temp 'expanded'
+  if($id -eq 'tsudoku'){
+   New-Item -ItemType Directory -Force $unpacked | Out-Null
+   Copy-Item -LiteralPath $archive -Destination (Join-Path $unpacked 'tsudoku.exe')
+  }else{
+   Expand-Archive $archive $unpacked
+  }
   $exe=Get-ChildItem $unpacked -Filter "$id.exe" -File -Recurse
   if(@($exe).Count -ne 1){throw "$id executable missing or duplicated"}
   $target=Join-Path $Destination $id;New-Item -ItemType Directory -Force $target | Out-Null
   Copy-Item $exe.FullName (Join-Path $target "$id.exe") -Force
-  Get-ChildItem (Join-Path $source "native-host/$id") -Filter 'LICENSE*' -File | ForEach-Object {
+  Get-ChildItem (Join-Path $source "native-host/$id") -Filter 'LICENSE*' -File -ErrorAction SilentlyContinue | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $target -Force
   }
   @(

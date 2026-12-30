@@ -151,7 +151,7 @@ func newer(a, b string) bool {
 	}
 	return false
 }
-func latest(current string) (string, asset) {
+func latestFromAPI(current string) (string, asset) {
 	r := get(releasesAPI, 30*time.Second)
 	defer r.Body.Close()
 	var list []release
@@ -180,8 +180,87 @@ func latest(current string) (string, asset) {
 	}
 	return current, best
 }
+
+const latestReleaseURL = "https://github.com/sanderstripa/aruni/releases/latest"
+const maxUpdateInstallerSize = 1 << 30
+
+func latest(current string) (version string, installer asset) {
+	defer func() {
+		if recover() != nil {
+			version, installer = latestDirect(current)
+		}
+	}()
+	return latestFromAPI(current)
+}
+
+func digestInManifest(manifest, filename string) (string, error) {
+	var digest string
+	validDigest := regexp.MustCompile("^[0-9a-fA-F]{64}$")
+	for _, line := range strings.Split(manifest, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) != 2 || strings.TrimPrefix(fields[1], "*") != filename {
+			continue
+		}
+		if digest != "" || !validDigest.MatchString(fields[0]) {
+			return "", fmt.Errorf("invalid or duplicate checksum for %s", filename)
+		}
+		digest = "sha256:" + strings.ToLower(fields[0])
+	}
+	if digest == "" {
+		return "", fmt.Errorf("checksum missing for %s", filename)
+	}
+	return digest, nil
+}
+
+func latestDirect(current string) (string, asset) {
+	client := http.Client{Timeout: 30 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
+	response, err := client.Get(latestReleaseURL)
+	must(err)
+	response.Body.Close()
+	if response.StatusCode < 300 || response.StatusCode >= 400 {
+		panic("GitHub did not redirect to a stable Aruni release")
+	}
+	target, err := response.Location()
+	must(err)
+	const prefix = "https://github.com/sanderstripa/aruni/releases/tag/v"
+	targetURL := target.String()
+	if !strings.HasPrefix(targetURL, prefix) {
+		panic("unexpected GitHub release redirect")
+	}
+	version := strings.TrimPrefix(targetURL, prefix)
+	if !regexp.MustCompile("^[0-9]{1,9}[.][0-9]{1,9}[.][0-9]{1,9}$").MatchString(version) {
+		panic("invalid stable Aruni release tag")
+	}
+	if !newer(version, current) {
+		return current, asset{}
+	}
+	name := "Aruni-" + version + "-Preview-Release-x64.exe"
+	releaseURL := releaseDownloads + "v" + version + "/"
+	sums := get(releaseURL+"SHA256SUMS.txt", 30*time.Second)
+	defer sums.Body.Close()
+	const maxManifestSize = 128 << 10
+	manifest, err := io.ReadAll(io.LimitReader(sums.Body, maxManifestSize+1))
+	must(err)
+	if len(manifest) > maxManifestSize {
+		panic("Aruni checksum manifest is too large")
+	}
+	digest, err := digestInManifest(string(manifest), name)
+	must(err)
+	client.CheckRedirect = checkGitHubRedirect
+	info, err := client.Head(releaseURL + name)
+	must(err)
+	info.Body.Close()
+	if info.StatusCode != http.StatusOK || info.ContentLength <= 0 ||
+		info.ContentLength > maxUpdateInstallerSize {
+		panic("Aruni installer has no valid content length")
+	}
+	return version, asset{Name: name, URL: releaseURL + name, Digest: digest, Size: info.ContentLength}
+}
+
 func validInstaller(a asset) bool {
-	return a.Size > 0 &&
+	return a.Size > 0 && a.Size <= maxUpdateInstallerSize &&
 		regexp.MustCompile(`^(?:Aruni|Sonect)-[0-9]+[.][0-9]+[.][0-9]+-Preview-Release-x64[.]exe$`).MatchString(a.Name) &&
 		regexp.MustCompile(`^sha256:[0-9a-f]{64}$`).MatchString(a.Digest)
 }

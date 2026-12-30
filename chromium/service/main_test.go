@@ -65,3 +65,17 @@ func TestDigest(t *testing.T) {
 		}()
 	}
 }
+
+func TestDigestInManifest(t *testing.T) {
+	const name = "Aruni-2.0.8-Preview-Release-x64.exe"
+	const checksum = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	line := checksum + " *" + name
+	if digest, err := digestInManifest(line+"\r\n", name); err != nil || digest != "sha256:"+checksum {
+		t.Fatalf("digest = %q, err = %v", digest, err)
+	}
+	for _, manifest := range []string{"", line + "\n" + line, "invalid " + name} {
+		if _, err := digestInManifest(manifest, name); err == nil {
+			t.Fatal("accepted invalid manifest")
+		}
+	}
+}

@@ -1,4 +1,4 @@
-﻿# Building Aruni (native Chromium)
+# Building Aruni (native Chromium)
 
 This procedure builds Chromium's native `chrome` target with the Aruni source
 overlay and packages the Windows installer. No embedded browser framework is
@@ -87,7 +87,9 @@ runtime, then builds the installer with the pinned shared installer core
 
 An optional `-InstallerCheckout` may point at a clean checkout of the pinned
 CONNECT revision. The output is `Aruni-<version>-Preview-Release-x64.exe`, a
-runtime payload ZIP and `SHA256SUMS`. The packaged Chromium file version must
+the `Aruni-<version>-Update-x64.zip` payload, and identical `SHA256SUMS` and
+`SHA256SUMS.txt` manifests. The packaged Aruni product version must match
+`chromium/VERSION`, and the packaged Chromium file version must
 match `source-lock.json`.
 
 The ad blocker library is built from `adblock/` with Cargo. The offline voice search runtime is built by

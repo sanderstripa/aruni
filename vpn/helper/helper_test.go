@@ -194,9 +194,39 @@ func TestOfficialReleaseCatalog(t *testing.T) {
 }
 
 func TestVLESSPostQuantumAndXHTTPDownload(t *testing.T) {
- link:="vless://12345678-1234-1234-1234-123456789abc@example.com:443?type=xhttp&security=tls&fp=chrome&alpn=h2%2Chttp%2F1.1&encryption=mlkem768x25519plus.native.0rtt.test&extra=%7B%22downloadSettings%22%3A%7B%22address%22%3A%22down.example.com%22%2C%22port%22%3A443%7D%2C%22xmux%22%3A%7B%22maxConcurrency%22%3A8%7D%7D"
- cfg,_,err:=engineConfig(link,17890);if err!=nil{t.Fatal(err)};out:=cfg["outbounds"].([]any)[0].(object);user:=out["settings"].(object)
- if str(user,"encryption")!="mlkem768x25519plus.native.0rtt.test"{t.Fatal("VLESS encryption lost")}
- stream:=out["streamSettings"].(object);extra:=stream["xhttpSettings"].(object)["extra"].(object)
- if extra["downloadSettings"]==nil||extra["xmux"]==nil||str(stream["tlsSettings"].(object),"fingerprint")!="chrome"{t.Fatal("XHTTP/TLS options lost")}
+	link := "vless://12345678-1234-1234-1234-123456789abc@example.com:443?type=xhttp&security=tls&fp=chrome&alpn=h2%2Chttp%2F1.1&encryption=mlkem768x25519plus.native.0rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&extra=%7B%22downloadSettings%22%3A%7B%22address%22%3A%22down.example.com%22%2C%22port%22%3A443%7D%2C%22xmux%22%3A%7B%22maxConcurrency%22%3A8%7D%7D"
+	cfg, _, err := engineConfig(link, 17890)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := cfg["outbounds"].([]any)[0].(object)
+	user := out["settings"].(object)
+	if str(user, "encryption") != "mlkem768x25519plus.native.0rtt.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" {
+		t.Fatal("VLESS encryption lost")
+	}
+	stream := out["streamSettings"].(object)
+	extra := stream["xhttpSettings"].(object)["extra"].(object)
+	if extra["downloadSettings"] == nil || extra["xmux"] == nil || str(stream["tlsSettings"].(object), "fingerprint") != "chrome" {
+		t.Fatal("XHTTP/TLS options lost")
+	}
+}
+
+func TestNormalizeVLESSEncryptionPreservesKeyBytes(t *testing.T) {
+	const prefix = "mlkem768x25519plus.native.0rtt."
+	key := bytes.Repeat([]byte{0xfb}, 32)
+	expected := prefix + base64.RawURLEncoding.EncodeToString(key)
+	for _, encoded := range []string{
+		base64.URLEncoding.EncodeToString(key), base64.StdEncoding.EncodeToString(key),
+		strings.ReplaceAll(base64.StdEncoding.EncodeToString(key), "+", " "),
+	} {
+		got, err := normalizeVLESSEncryption(prefix + "5-10." + encoded)
+		if err != nil || got != strings.Replace(expected, prefix, prefix+"5-10.", 1) {
+			t.Fatalf("unexpected normalized configuration: %q, %v", got, err)
+		}
+	}
+	for _, corrupt := range []string{"test", strings.Repeat("x", 44)} {
+		if _, err := normalizeVLESSEncryption(prefix + corrupt); err == nil {
+			t.Fatal("accepted a corrupted encryption key")
+		}
+	}
 }

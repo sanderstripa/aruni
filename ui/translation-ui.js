@@ -92,13 +92,6 @@
   }
   api.onState(handleState);
   api.onTranslateRequest(async snapshot=>{await open(snapshot);const p=await api.translation('probe',snapshot),from=service.detect(p.sample,p.lang);try{await run(snapshot,from,prefs.target||'ru');}catch{status.textContent=tr('unsupported');}});
-  api.onQRRequest(snapshot=>{
-    close();if(!/^https?:\/\//i.test(snapshot.url)||typeof window.qrcode!=='function')return;
-    const qr=window.qrcode(0,'M');qr.addData(snapshot.url,'Byte');qr.make();const count=qr.getModuleCount(),scale=Math.max(2,Math.floor(240/(count+8)));
-    const canvas=element('canvas');canvas.setAttribute('role','img');canvas.setAttribute('aria-label',tr('qr')+': '+snapshot.url);canvas.width=canvas.height=(count+8)*scale;const dc=canvas.getContext('2d');dc.fillStyle='#fff';dc.fillRect(0,0,canvas.width,canvas.height);dc.fillStyle='#000';
-    for(let y=0;y<count;y++)for(let x=0;x<count;x++)if(qr.isDark(y,x))dc.fillRect((x+4)*scale,(y+4)*scale,scale,scale);
-    panel.replaceChildren(element('h2',tr('qr')),canvas,element('p',snapshot.url),button(tr('copy'),()=>api.shareMenu()),button(tr('close'),close));panel.classList.add('aruni-qr');panel.hidden=false;position();api.setPopover(true,'translation');api.setSuggestionsHeight(innerHeight);
-  });
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();close();}});
   document.addEventListener('pointerdown',e=>{if(!panel.hidden&&!panel.contains(e.target)&&!e.target.closest('.aruni-translate-button'))close();});
   window.addEventListener('beforeunload',()=>{engine?.delete();});

@@ -38,6 +38,8 @@
     translationCache: (operation,sha256) => invoke("browser.translate.cache."+operation,{sha256}),
     onTranslateRequest: callback => subscribe("translateRequest",callback),
     onQRRequest: callback => subscribe("qrRequest",callback),
+    onVisionRequest: callback => subscribe("visionRequest",callback),
+    loadVisionResource: name => invoke("browser.vision.resource",name),
     openHistory: (clear = false) => invoke("browser.history.open", clear),
     navigate: value => invoke("browser.navigate", value),
     home: () => invoke("browser.home"),

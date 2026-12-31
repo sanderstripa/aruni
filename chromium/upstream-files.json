@@ -212,5 +212,7 @@
   "chrome/browser/profiles/profile_impl.cc": "9532cfc5008f09aa37463315041a3ce7d17711fc048dd2bdc781f18ae4f7f83b",
   "chrome/browser/file_select_helper.cc": "588b06f01367e51e7a29e792f4648c712460ef640307e0e46b050989ae3b230c",
   "chrome/browser/BUILD.gn": "eba6ecf3b28dee1beb96ab52f704fc12a25ed336bb30e2aeb00192e7bbf1dcf7",
-  "chrome/browser/ui/views/permissions/BUILD.gn": "48e0ebf35e238b1e04a4ac9cf08c27d4196e13b3c8760514bd679221caf8ebea"
+  "chrome/browser/ui/views/permissions/BUILD.gn": "48e0ebf35e238b1e04a4ac9cf08c27d4196e13b3c8760514bd679221caf8ebea",
+  "chrome/browser/renderer_context_menu/render_view_context_menu.cc": "de2998446f3abe06bfae61af8b4495d179c2da11c66c7325a7a877aa6426a53d",
+  "chrome/browser/ui/unload_controller.cc": "9cce638d27e807d29cfa53059bc5adb85eaf3e9a4a0b82fc37e105fc8bc034d8"
 }

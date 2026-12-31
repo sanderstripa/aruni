@@ -80,7 +80,12 @@
   const historySection={id:'history',ru:'История',en:'History',
     hint:'Последние посещения и поиск по истории.',enHint:'Recent visits and history search.',
     groups:[group('Параметры истории','History preferences',historyGroup.rows.slice(0,3))]};
-  old.sites.groups=[permissions,ads,
+  old.sites.groups=[permissions,ads,group('Согласие на cookies','Cookie consent',[
+    row('automaticCookieConsent','Разрешать только необходимые cookies','Allow only essential cookies','toggle',[],
+      'Aruni отклоняет необязательные cookies в поддерживаемых баннерах.','Aruni rejects optional cookies on supported banners.'),
+    row('cookieConsentExceptions','Исключения','Exceptions','textarea',[],
+      'Один домен на строку. Включает поддомены.','One domain per line. Includes subdomains.'),
+  ]),
     group('Управление данными','Manage data',[...historyGroup.rows.slice(4),...siteData.rows,...passwords.rows])];
   performance.groups[0].rows[0].type='segments';
   performance.groups.unshift(group('Использование ресурсов','Resource usage',[
@@ -182,10 +187,37 @@
     updateText={check:t('Проверка…','Checking…'),download:t('Скачивание…','Downloading…'),install:updateText}[operation];
     refreshUpdate();
     const timer=operation==='download'&&setInterval(async()=>{
-      try{const p=await service('progress');if(updateBusy&&operation==='download'&&downloadSize){downloadedBytes=p.bytes;updateText=bytes(downloadedBytes)+' / '+bytes(downloadSize);refreshUpdate()}}catch{}
+      try{const p=await service('progress');if(p.coreState===undefined&&updateBusy&&operation==='download'&&downloadSize){downloadedBytes=p.bytes;updateText=bytes(downloadedBytes)+' / '+bytes(downloadSize);refreshUpdate()}}catch{}
     },1000);
     try{
-      const result=await service(operation);
+      let result=await service(operation);
+      if(result?.coreState!==undefined){
+        const deadline=Date.now()+16*60*1000;
+        while([1,4,6].includes(result.coreState)){
+          if(Date.now()>deadline)throw Error(t('Обновлятор не ответил','Updater timed out'));
+          if(result.coreState===4){
+            downloadSize=100;downloadedBytes=result.percent??0;
+            updateText=t('Скачивание… ','Downloading… ')+downloadedBytes+'%';refreshUpdate();
+          }
+          await new Promise(resolve=>setTimeout(resolve,300));
+          result=await service('progress');
+          if(!result||result.error)throw Error(result?.error);
+        }
+        if(result.coreState===3){
+          operation='download';updateText=t('Доступна версия ','Available version ')+result.version;
+        }else if(result.coreState===9){
+          operation='install';
+          updateText=t('Предыдущее обновление прервалось. Перезапустите Aruni для восстановления.','The previous update was interrupted. Restart Aruni to recover.');
+        }else if(result.coreState===5||result.coreState===10){
+          operation='install';
+          updateText=result.coreState===10?t('Завершите текущие действия и повторите перезапуск','Finish current activity and retry the restart'):t('Обновление готово','Update ready');
+        }else if(result.coreState===2){
+          operation='check';updateText=t('Установлена актуальная версия','Up to date');
+        }else{
+          throw Error(t('Update Core завершил операцию с ошибкой','Update Core could not finish'));
+        }
+        return;
+      }
       if(!result||result.error)throw Error(result?.error);
       if(operation==='check'){
         downloadSize=result.size;
@@ -396,6 +428,104 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
     await window.browserShell.openHistory(clear);
     await requestClose();
   }
+  function renderHistoryCleanup(content, reload){
+    const card=el('article',undefined,'card settings-history');
+    card.append(el('h3',t('Автоматическая очистка','Automatic cleanup')));
+    const form=el('div'), status=el('p');
+    status.setAttribute('role','status');
+    card.append(form,status);
+    content.append(card);
+
+    function field(container,title,input){
+      const label=el('label',undefined,'row');
+      label.append(el('span',title),input);
+      container.append(label);
+      return input;
+    }
+    function checkbox(container,title,value){
+      const input=el('input');input.type='checkbox';input.checked=value;
+      return field(container,title,input);
+    }
+    function select(container,title,choices,value){
+      const input=el('select');
+      for(const [key,ru,en] of choices)input.add(new Option(t(ru,en),key));
+      input.value=value;
+      return field(container,title,input);
+    }
+
+    invoke('history.cleanup.read').then(options=>{
+      if(!options||!card.isConnected)return;
+      const interval=el('input');
+      interval.type='number';interval.min='1';interval.max='365';interval.value=options.interval;
+      const onExit=checkbox(form,t('Очищать при закрытии браузера','Clean when the browser closes'),options.onExit);
+      const scheduled=checkbox(form,t('Очищать по расписанию','Clean on a schedule'),options.scheduled);
+      field(form,t('Интервал','Interval'),interval);
+      const unit=select(form,t('Единица интервала','Interval unit'),[
+        ['minutes','Минуты','Minutes'],['hours','Часы','Hours'],['days','Дни','Days'],
+      ],options.unit);
+      const range=select(form,t('Период удаления','Time range to clear'),[
+        ['hour','Последний час','Last hour'],['day','Последние 24 часа','Last 24 hours'],
+        ['week','Последние 7 дней','Last 7 days'],['month','Последние 4 недели','Last 4 weeks'],
+        ['all','Всё время','All time'],
+      ],options.range);
+      const types=el('fieldset');types.append(el('legend',t('Типы данных','Data types')));
+      form.append(types);
+      const choices=[
+        ['history','История посещений','Browsing history'],
+        ['downloads','История загрузок','Download history'],
+        ['cache','Кеш','Cache'],
+        ['cookies','Cookies','Cookies'],
+        ['storage','Локальные данные сайтов','Local site data'],
+      ];
+      const flags=Object.fromEntries(choices.map(([key,ru,en])=>[
+        key,checkbox(types,t(ru,en),options[key]),
+      ]));
+      const exceptions=el('textarea');
+      exceptions.rows=3;exceptions.maxLength=8192;exceptions.value=options.exceptions;
+      exceptions.placeholder=t('Один домен на строку','One domain per line');
+      field(form,t('Домены, данные которых сохраняются','Domains to keep'),exceptions);
+      const actions=el('div',undefined,'settings-history-controls');
+      const save=button(t('Сохранить','Save'),()=>persist(false));
+      const run=button(t('Очистить сейчас…','Clean now…'),()=>{
+        dialog(t('Очистить выбранные данные?','Clear selected data?'),box=>{
+          const confirm=button(t('Очистить','Clear'),async()=>{
+            confirm.disabled=true;
+            const success=await persist(true);
+            if(success)$('actionDialog').close();
+            else $('actionMessage').textContent=status.textContent;
+            confirm.disabled=false;
+          });
+          box.append(confirm);
+        });
+      });
+      actions.append(save,run);form.append(actions);
+
+      async function persist(execute){
+        if(!interval.reportValidity())return false;
+        save.disabled=run.disabled=true;
+        try{
+          const values=Object.fromEntries(Object.entries(flags).map(([key,input])=>[key,input.checked]));
+          await invoke('history.cleanup.save',{
+            ...values,onExit:onExit.checked,scheduled:scheduled.checked,interval:interval.valueAsNumber,
+            unit:unit.value,range:range.value,exceptions:exceptions.value,
+          });
+          if(execute){
+            await invoke('history.cleanup.run',true);
+            await reload();
+          }
+          status.textContent=execute?t('Данные очищены.','Data cleared.'):t('Настройки сохранены.','Settings saved.');
+          return true;
+        }catch{
+          status.textContent=execute?t('Не удалось очистить данные.','Could not clear data.'):t('Не удалось сохранить настройки. Проверьте интервалы и домены.','Could not save settings. Check the interval and domains.');
+          return false;
+        }finally{
+          save.disabled=run.disabled=false;
+        }
+      }
+    }).catch(()=>{
+      status.textContent=t('Настройки очистки недоступны.','Cleanup settings are unavailable.');
+    });
+  }
   function renderHistory(content){
     const card=el('article',undefined,'card settings-history');
     const controls=el('div',undefined,'settings-history-controls');
@@ -463,6 +593,7 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
       controls.hidden=true;
       status.textContent=t('История недоступна в инкогнито.','History is unavailable in incognito.');
     }else{
+      renderHistoryCleanup(content,load);
       status.textContent=t('Загрузка истории…','Loading history…');
       void load();
     }

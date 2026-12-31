@@ -205,6 +205,8 @@ def plan(source):
         {command:2,label:en?"Downloads":"Загрузки"},
         {command:5,label:en?"History":"История",accelerator:"Ctrl+H"},
         {command:6,label:en?"Clear browsing data…":"Очистить данные браузера…",accelerator:"Ctrl+Shift+Delete"},
+        {command:8,label:en?"Aruni features":"Возможности Aruni"},
+        {command:9,label:en?"Recognize text in a region…":"Распознать текст в области…"},
         {type:"separator"},
         {command:3,label:en?"New tab":"Новая вкладка"},
         {command:7,label:en?"New window":"Новое окно",accelerator:"Ctrl+N"},
@@ -214,6 +216,8 @@ def plan(source):
       if(command===2)return emit("openDownloads");
       if(command===3)return shell.newTab();
       if(command===7)return invoke("browser.newWindow");
+      if(command===8)return invoke("browser.features.open");
+      if(command===9)return invoke("browser.vision.capture");
       if(command===4)return shell.newIncognito();
       if(command===5||command===6)return shell.openHistory(command===6);
     },''')
@@ -282,6 +286,24 @@ def plan(source):
         if replaced != count or re.search(r"\.innerHTML\s*=", script):
             raise ValueError(f"Unexpected HTML assignments in {name}")
         assets[name] = script.encode()
+    # Tesseract loads only the packaged worker and core in the trusted shell.
+    vision = "third_party/vision/"
+    browser_runtime = vision + "tesseract.min.js"
+    assets[browser_runtime] = replace_once(
+        assets[browser_runtime].decode(), "new Worker(e);return r",
+        "new Worker(globalThis.aruniVisionScriptPolicy?.createScriptURL(e)??e);return r").encode()
+    worker_runtime = vision + "tesseract-worker.min.js"
+    assets[worker_runtime] = replace_once(
+        assets[worker_runtime].decode(), "importScripts(c),void 0",
+        "importScripts((globalThis.aruniVisionCorePolicy??=globalThis.trustedTypes?.createPolicy("
+        "'aruni-vision-core',{createScriptURL:u=>{if(u!==new URL('tesseract-core-lstm.wasm.js',"
+        "location.href).href)throw new TypeError('Blocked OCR core URL');return u;}}))"
+        "?.createScriptURL(c)??c),void 0").encode()
+    # Tesseract 6 reads in-memory language bytes from .data but its initializer
+    # must pass the corresponding .code to the native engine, not the bytes.
+    assets[worker_runtime] = replace_once(
+        assets[worker_runtime].decode(), 'return"string"==typeof t?t:t.data})).join("+")',
+        'return"string"==typeof t?t:t.code})).join("+")').encode()
     resource_dir = "chrome/browser/resources/webui_browser/"
     for name, data in assets.items():
         if not re.fullmatch(r"[A-Za-z0-9_./-]+", name):
@@ -328,6 +350,71 @@ def plan(source):
         if path.name.startswith("aruni_home_"):
             directory = home_dir
         writes[directory + path.name] = path.read_bytes()
+    menu_path = "chrome/browser/renderer_context_menu/render_view_context_menu.cc"
+    text = originals[menu_path]
+    menu_header = '#include "chrome/browser/renderer_context_menu/render_view_context_menu.h"'
+    text = replace_once(text, menu_header, menu_header +
+        '\n#if defined(_WIN32)\n#include "chrome/browser/ui/webui_browser/aruni_vision_context.h"\n#endif')
+    anchor = '  MaybeAppendGlicSmartSuggestionItem();'
+    text = replace_once(text, anchor, anchor + '''
+#if BUILDFLAG(IS_WIN)
+  if (auto* vision = aruni::VisionContext::Get(embedder_web_contents_)) {
+    using Cmd = aruni::VisionCommand;
+    const auto item = [&](Cmd id, const char16_t* ru, const char16_t* en) {
+      menu_model_.AddItem(static_cast<int>(id), vision->english ? en : ru);
+    };
+    if (params_.link_url.SchemeIsHTTPOrHTTPS() && !params_.link_url.has_username() &&
+        !params_.link_url.has_password()) {
+      item(Cmd::kLinkQR, u"Создать QR-код ссылки", u"Create link QR code");
+    }
+    if (!params_.is_editable && !params_.selection_text.empty()) {
+      item(Cmd::kSelectionQR, u"Создать QR-код из текста", u"Create text QR code");
+    }
+    if (params_.media_type == ContextMenuDataMediaType::kImage &&
+        params_.has_image_contents && params_.src_url.is_valid()) {
+      item(Cmd::kReadQR, u"Распознать QR-коды", u"Read QR codes");
+      item(Cmd::kReadText, u"Распознать текст на изображении", u"Recognize text in image");
+    }
+    if (!params_.is_editable) {
+      item(Cmd::kReadRegion, u"Распознать текст в области…", u"Recognize text in region…");
+    }
+    menu_model_.AddSeparator(ui::NORMAL_SEPARATOR);
+  }
+#endif''')
+    anchor = 'bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {'
+    text = replace_once(text, anchor, anchor + '''
+#if BUILDFLAG(IS_WIN)
+  if (id >= static_cast<int>(aruni::VisionCommand::kLinkQR) &&
+      id <= static_cast<int>(aruni::VisionCommand::kReadRegion)) {
+    return aruni::VisionContext::Get(embedder_web_contents_) != nullptr;
+  }
+#endif''')
+    anchor = '  command_executed_ = true;\n\n  // Process extension menu items.'
+    text = replace_once(text, anchor, '''  command_executed_ = true;
+#if BUILDFLAG(IS_WIN)
+  if (id >= static_cast<int>(aruni::VisionCommand::kLinkQR) &&
+      id <= static_cast<int>(aruni::VisionCommand::kReadRegion)) {
+    if (auto* vision = aruni::VisionContext::Get(embedder_web_contents_)) {
+      if (auto* frame = GetRenderFrameHost()) {
+        vision->action.Run(static_cast<aruni::VisionCommand>(id),
+                           frame->GetWeakDocumentPtr(), params_.selection_text,
+                           id == static_cast<int>(aruni::VisionCommand::kLinkQR)
+                               ? params_.link_url : params_.src_url);
+      }
+    }
+    return;
+  }
+#endif
+
+  // Process extension menu items.''')
+    for signature in ('void RenderViewContextMenu::RecordUsedItem(int id) {',
+                      'void RenderViewContextMenu::RecordShownItem(int id, bool is_submenu) {'):
+        text = replace_once(text, signature, signature + '''
+#if BUILDFLAG(IS_WIN)
+  if (id >= static_cast<int>(aruni::VisionCommand::kLinkQR) &&
+      id <= static_cast<int>(aruni::VisionCommand::kReadRegion)) return;
+#endif''')
+    writes[menu_path] = text.encode()
     version = (HERE / "VERSION").read_text(encoding="utf-8").strip()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError(f"Invalid Aruni version: {version!r}")
@@ -809,6 +896,7 @@ void ProxyConfigMonitor::SetAruniProxyConfig(
         '#include "content/public/browser/web_ui_message_handler.h"\n'
         '#endif')
     home_assets = (
+        "features.html", "features.css", "features.js",
         "geometry.css", "home-i18n.js", "home-native.js", "home.css", "home.html", "home.js",
         "providers/google.png", "providers/perplexity.ico", "select-control.css", "select-control.js", "aruni-home.png",
         "typography.css", "typography.js",
@@ -896,6 +984,21 @@ void ProxyConfigMonitor::SetAruniProxyConfig(
         '  return true;\n'
         '#else\n'
         '  // Other platforms such as Windows do hit testing (WM_NCHITTEST) before\n').encode()
+    close_path = "chrome/browser/ui/unload_controller.cc"
+    text = originals[close_path]
+    close_header = '#include "chrome/browser/ui/unload_controller.h"'
+    text = replace_once(text, close_header, close_header +
+        '\n#if defined(_WIN32)\n#include "chrome/browser/ui/webui_browser/aruni_browser_cleanup.h"\n#endif')
+    close_anchor = "  // Don't use GetForProfileIfExisting here, we want to force creation of the"
+    text = replace_once(text, close_anchor, '''#if BUILDFLAG(IS_WIN)
+  if (aruni::DeferCloseForHistoryCleanup(
+          browser_, base::BindOnce(&UnloadController::OnWindowClosing, GetWeakPtr()))) {
+    return;
+  }
+#endif
+
+''' + close_anchor)
+    writes[close_path] = text.encode()
     # Site permission requests (camera, microphone, location, notifications)
     # use the Aruni shell prompt in Webium windows:
     # Webium has no location bar, so Chromium's bubble/chip never appears.
@@ -1065,7 +1168,7 @@ def _aruni_fixes_1089(writes, originals):
     # WebUI header CSP. Allow exactly that worker URL and wasm, nothing else.
     name = native_dir + "webui_browser_ui.cc"
     text = replace_once(writes[name].decode(), '" aruni-script;"}));\n',
-        '" aruni-script aruni-worker;"}));\n'
+        '" aruni-script aruni-worker aruni-vision aruni-vision-core;"}));\n'
         '  source->OverrideContentSecurityPolicy(\n'
         '      network::mojom::CSPDirectiveName::ScriptSrc,\n'
         '      "script-src chrome://resources chrome://webui-test \'self\' \'wasm-unsafe-eval\';");\n'

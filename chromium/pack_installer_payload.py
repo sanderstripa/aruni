@@ -74,8 +74,12 @@ def pack(chrome_bin: Path, vpn: Path, adblock: Path, speech: Path, output: Path)
     payload["licenses/adblock/LICENSE-MPL-2.0"] = adblock_sources / "LICENSE-MPL-2.0"
     payload.update((f"licenses/adblock/{name}", path)
                    for name, path in files_below(adblock_sources / "notices"))
+    vision_licenses = ROOT / "ui/third_party/vision/licenses"
+    payload.update((f"licenses/vision/{name}", path)
+                   for name, path in files_below(vision_licenses))
+    payload["licenses/vision/THIRD-PARTY.md"] = ROOT / "ui/third_party/notices/THIRD-PARTY.md"
     required = {
-        "Aruni.exe", "aruni-settings.exe", f"{version}/chrome.dll", f"{version}/icudtl.dat",
+        "Aruni.exe", "aruni-settings.exe", "UpdateCore.exe", f"{version}/chrome.dll", f"{version}/icudtl.dat",
         f"{version}/resources.pak", "vpn/native-host/AruniVpnHost.exe",
         "vpn/native-host/xray/xray.exe", "vpn/native-host/tsudoku/tsudoku.exe",
         "vpn/native-host/components.json", "aruni_adblock.dll",

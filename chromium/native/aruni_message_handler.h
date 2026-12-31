@@ -33,6 +33,7 @@
 #include "components/prefs/pref_change_registrar.h"
 #include "components/reading_list/core/reading_list_model.h"
 #include "components/reading_list/core/reading_list_model_observer.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_ui_message_handler.h"
 #include "content/public/browser/browsing_data_remover.h"
 #include "services/network/public/cpp/simple_url_loader.h"
@@ -52,6 +53,9 @@ struct ImportResults;
 }
 namespace os_crypt_async {
 class Encryptor;
+}
+namespace views {
+class Widget;
 }
 class AruniTabsHtmlParser;
 namespace content {
@@ -113,6 +117,11 @@ class AruniMessageHandler : public content::WebUIMessageHandler,
   void FinishSearchSuggestions();
   void SyncSelectedSearchEngine();
   void SyncCosmeticFilters();
+  content::WeakDocumentPtr image_preview_document_;
+  void SyncImagePreview();
+  void CaptureVisionRegion(content::WebContents* contents);
+  void SyncCookieConsent();
+  content::WeakDocumentPtr consent_document_;
   void SyncVideoDocuments();
   void ReceiveVideoRequest(int tab_id, int generation, base::Value request);
   void ReplyToVideo(int tab_id, int generation, std::string_view id, base::DictValue reply);

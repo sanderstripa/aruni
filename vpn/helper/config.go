@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/url"
@@ -89,9 +90,9 @@ func xrayConfig(link string, local int) (object, string, error) {
 	default:
 		return nil, "", errors.New("unsupported VLESS transport")
 	}
-	encryption := q.Get("encryption")
-	if encryption == "" {
-		encryption = "none"
+	encryption, err := normalizeVLESSEncryption(q.Get("encryption"))
+	if err != nil {
+		return nil, "", err
 	}
 	settings := object{"address": u.Hostname(), "port": port, "id": u.User.Username(), "encryption": encryption}
 	if flow := q.Get("flow"); flow != "" {
@@ -99,4 +100,46 @@ func xrayConfig(link string, local int) (object, string, error) {
 	}
 	out := object{"tag": "proxy", "protocol": "vless", "settings": settings, "streamSettings": stream}
 	return object{"log": object{"loglevel": "warning"}, "inbounds": []any{object{"listen": "127.0.0.1", "port": local, "protocol": "socks", "settings": object{"auth": "noauth", "udp": false}}}, "outbounds": []any{out}}, "xray", nil
+}
+
+func normalizeVLESSEncryption(value string) (string, error) {
+	if value == "" || value == "none" {
+		return "none", nil
+	}
+	parts := strings.Split(value, ".")
+	if len(parts) < 4 || parts[0] != "mlkem768x25519plus" {
+		return "", errors.New("unsupported VLESS encryption")
+	}
+	if parts[1] != "native" && parts[1] != "xorpub" && parts[1] != "random" {
+		return "", errors.New("unsupported VLESS encryption mode")
+	}
+	if parts[2] != "0rtt" && parts[2] != "1rtt" {
+		return "", errors.New("unsupported VLESS encryption RTT")
+	}
+	firstKey := 3
+	for firstKey < len(parts) && len(parts[firstKey]) < 20 {
+		firstKey++
+	}
+	if firstKey == len(parts) {
+		return "", errors.New("VLESS encryption key segment is missing")
+	}
+	for i := firstKey; i < len(parts); i++ {
+		// Query decoding maps unescaped plus signs in standard Base64 to spaces.
+		segment := strings.ReplaceAll(parts[i], " ", "+")
+		var key []byte
+		for _, encoding := range []*base64.Encoding{
+			base64.RawURLEncoding, base64.URLEncoding, base64.RawStdEncoding, base64.StdEncoding,
+		} {
+			decoded, err := encoding.Strict().DecodeString(segment)
+			if err == nil && (len(decoded) == 32 || len(decoded) == 1184) {
+				key = decoded
+				break
+			}
+		}
+		if key == nil {
+			return "", errors.New("invalid VLESS encryption key segment; import a complete connection link from its provider")
+		}
+		parts[i] = base64.RawURLEncoding.EncodeToString(key)
+	}
+	return strings.Join(parts, "."), nil
 }

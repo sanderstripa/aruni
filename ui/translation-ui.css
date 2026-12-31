@@ -15,3 +15,7 @@
 .aruni-translation .aruni-translation-primary{margin:0;background:var(--blue-soft,var(--soft))}
 /* 1.0.89: language label above its dropdown with a gap. */
 .aruni-translation label:has(select){display:grid;gap:6px;margin:0 0 12px}.aruni-translation label:has(select) select{margin:0}
+
+.aruni-translation.aruni-vision{width:min(760px,calc(100vw - 24px))}
+.aruni-vision canvas{display:block;max-width:100%;max-height:52vh;margin:12px auto;cursor:crosshair;touch-action:none}
+.aruni-translation textarea{box-sizing:border-box;width:100%;resize:vertical;padding:8px;color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:8px;font:inherit}

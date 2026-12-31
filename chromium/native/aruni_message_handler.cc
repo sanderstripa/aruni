@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/containers/fixed_flat_map.h"
 #include "base/base64.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
@@ -18,6 +19,7 @@
 #include "base/memory/ref_counted_memory.h"
 #include "base/strings/escape.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/no_destructor.h"
 #include "base/process/launch.h"
 #include "base/process/process_handle.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
@@ -129,7 +131,14 @@
 #include "components/url_formatter/url_fixer.h"
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/navigation_controller.h"
+#include "base/memory/raw_ptr.h"
+#include "base/supports_user_data.h"
 #include "content/public/browser/browsing_data_filter_builder.h"
+#include "components/viz/common/frame_sinks/copy_output_result.h"
+#include "chrome/browser/ui/webui_browser/aruni_browser_cleanup.h"
+#include "chrome/browser/ui/webui_browser/aruni_vision_context.h"
+#include "content/public/browser/render_widget_host_view.h"
+#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/storage_partition.h"
@@ -168,6 +177,7 @@
 #include "chrome/browser/net/aruni_adblock_win.h"
 #include "base/win/default_apps_util.h"
 #include "base/win/registry.h"
+#include "base/win/message_window.h"
 #include "chrome/browser/ui/webui_browser/aruni_menu_win.h"
 #include "chrome/browser/ui/webui_browser/aruni_vpn_controls_win.h"
 #include "chrome/browser/ui/webui_browser/aruni_vpn_host_win.h"
@@ -243,6 +253,106 @@ struct AruniMessageHandler::VideoDocument {
 };
 
 namespace {
+#if BUILDFLAG(IS_WIN)
+class AruniUpdateSession {
+ public:
+  static bool HasUpdater() {
+    return base::PathExists(UpdatePath());
+  }
+
+  base::DictValue Perform(std::string_view operation) {
+    if (operation == "check" && (state_ == 0 || state_ == 2 || state_ == 7)) {
+      if (!window_.hwnd() &&
+          !window_.Create(base::BindRepeating(&AruniUpdateSession::OnMessage,
+                                              base::Unretained(this)))) {
+        return Error("Could not create update message window");
+      }
+      state_ = 1;
+      value_ = 0;
+      install_requested_ = false;
+      base::CommandLine command(UpdatePath());
+      command.AppendArg(base::NumberToString(base::GetCurrentProcId()));
+      command.AppendArg(base::NumberToString(
+          reinterpret_cast<uintptr_t>(window_.hwnd())));
+      command.AppendArg("-");
+      base::LaunchOptions options;
+      options.environment[L"ARUNI_UPDATE_USER_DATA_DIR"] =
+          base::PathService::CheckedGet(chrome::DIR_USER_DATA).value();
+      if (!base::LaunchProcess(command, options).IsValid()) {
+        state_ = 7;
+        return Error("Could not launch Update Core");
+      }
+    } else if (operation == "download" || operation == "install") {
+      const bool installing = operation == "install";
+      if (installing ? (state_ != 5 && state_ != 9 && state_ != 10) : state_ != 3) {
+        return Error("The requested update action is unavailable");
+      }
+      const auto name = base::UTF8ToWide(
+          "Local\\SanderStripa.UpdateAction.Aruni." +
+          base::NumberToString(base::GetCurrentProcId()));
+      HANDLE event = ::OpenEventW(EVENT_MODIFY_STATE, FALSE, name.c_str());
+      if (!event) return Error("Could not open update event");
+      const bool signaled = ::SetEvent(event);
+      ::CloseHandle(event);
+      if (!signaled) return Error("Could not confirm update action");
+      install_requested_ = installing;
+      state_ = installing ? 6 : 4;
+      if (!installing) value_ = 0;
+    }
+    base::DictValue response;
+    response.Set("coreState", state_);
+    if (state_ == 4) {
+      response.Set("percent", static_cast<int>(value_));
+    } else if (state_ == 3 || state_ == 5 || state_ == 10) {
+      response.Set("version", base::StrCat({
+          base::NumberToString((value_ >> 32) & 0xffff), ".",
+          base::NumberToString((value_ >> 16) & 0xffff), ".",
+          base::NumberToString(value_ & 0xffff)}));
+    }
+    return response;
+  }
+
+ private:
+  static base::FilePath UpdatePath() {
+    return base::PathService::CheckedGet(base::DIR_EXE)
+        .AppendASCII("UpdateCore.exe");
+  }
+
+  static base::DictValue Error(std::string_view message) {
+    base::DictValue response;
+    response.Set("error", message);
+    return response;
+  }
+
+  bool OnMessage(UINT message, WPARAM state, LPARAM value, LRESULT* result) {
+    if (message == WM_APP + 0x5d) {
+      if (state >= 1 && state <= 10) {
+        state_ = static_cast<int>(state);
+        value_ = static_cast<uint64_t>(value);
+        if (state_ == 4) value_ = std::min(value_, uint64_t{100});
+      }
+      *result = 0;
+      return true;
+    }
+    if (message == WM_APP + 0x5c) {
+      *result = install_requested_ ? 1 : 0;
+      if (install_requested_) {
+        install_requested_ = false;
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindOnce([] { chrome::AttemptExit(); }));
+      }
+      return true;
+    }
+    return false;
+  }
+
+  base::win::MessageWindow window_;
+  int state_ = 0;
+  uint64_t value_ = 0;
+  bool install_requested_ = false;
+};
+#endif
+
 
 #if BUILDFLAG(IS_WIN)
 constexpr char kAruniVideoPref[] = "aruni.video.settings";
@@ -308,6 +418,303 @@ std::optional<base::DictValue> BundledVideoResponse(const base::DictValue& reque
 }
 #endif
 constexpr char kSettingsPref[] = "aruni.settings";
+#if BUILDFLAG(IS_WIN)
+class AruniHistoryCleanupFilter final : public history::HistoryDBTask {
+ public:
+  using Result = std::optional<std::set<GURL>>;
+  AruniHistoryCleanupFilter(std::set<std::string> keep, base::Time begin,
+                            base::OnceCallback<void(Result)> done)
+      : keep_(std::move(keep)), begin_(begin), done_(std::move(done)) {}
+  ~AruniHistoryCleanupFilter() override = default;
+
+  bool RunOnDBThread(history::HistoryBackend*, history::HistoryDatabase* db) override {
+    history::URLDatabase::URLEnumerator rows;
+    if (!db || !db->InitURLEnumeratorForEverything(&rows)) return true;
+    result_.emplace();
+    history::URLRow row;
+    while (rows.GetNextURL(&row)) {
+      if ((!begin_.is_null() && row.last_visit() < begin_) ||
+          std::ranges::any_of(keep_, [&](const auto& domain) {
+            return row.url().DomainIs(domain);
+          })) {
+        continue;
+      }
+      result_->insert(row.url());
+    }
+    return true;
+  }
+
+  void DoneRunOnMainThread() override { std::move(done_).Run(std::move(result_)); }
+
+ private:
+  const std::set<std::string> keep_;
+  const base::Time begin_;
+  base::OnceCallback<void(Result)> done_;
+  Result result_;
+};
+
+class AruniHistoryCleanup final : public base::SupportsUserData::Data,
+                                  public content::BrowsingDataRemover::Observer {
+ public:
+  static AruniHistoryCleanup& For(Profile* profile) {
+    static const char key = 0;
+    auto* existing = static_cast<AruniHistoryCleanup*>(profile->GetUserData(&key));
+    if (existing) return *existing;
+    auto instance = std::make_unique<AruniHistoryCleanup>(profile);
+    auto& service = *instance;
+    profile->SetUserData(&key, std::move(instance));
+    return service;
+  }
+
+  explicit AruniHistoryCleanup(Profile* profile) : profile_(profile) {}
+  ~AruniHistoryCleanup() override = default;
+
+  base::DictValue Read() const {
+    const auto* stored = profile_->GetPrefs()->GetDict(kSettingsPref)
+                             .FindDict("historyCleanup");
+    if (stored) return stored->Clone();
+    base::DictValue result;
+    result.Set("scheduled", false);
+    result.Set("onExit", false);
+    result.Set("interval", 24);
+    result.Set("unit", "hours");
+    result.Set("range", "day");
+    result.Set("history", true);
+    for (const auto* key : {"downloads", "cache", "cookies", "storage"}) {
+      result.Set(key, false);
+    }
+    result.Set("exceptions", "");
+    return result;
+  }
+
+  bool Save(const base::DictValue& input) {
+    auto options = Read();
+    for (const auto* key : {"scheduled", "onExit", "history", "downloads", "cache",
+                            "cookies", "storage"}) {
+      const auto value = input.FindBool(key);
+      if (!value) return false;
+      options.Set(key, *value);
+    }
+    const auto interval = input.FindInt("interval");
+    const auto* unit = input.FindString("unit");
+    const auto* range = input.FindString("range");
+    const auto* exceptions = input.FindString("exceptions");
+    if (!interval || *interval < 1 || *interval > 365 ||
+        !unit || (*unit != "minutes" && *unit != "hours" && *unit != "days") ||
+        !range || (*range != "hour" && *range != "day" && *range != "week" &&
+                   *range != "month" && *range != "all") ||
+        !exceptions || exceptions->size() > 8192 || !Domains(*exceptions)) {
+      return false;
+    }
+    options.Set("interval", *interval);
+    options.Set("unit", *unit);
+    options.Set("range", *range);
+    options.Set("exceptions", *exceptions);
+    {
+      ScopedDictPrefUpdate update(profile_->GetPrefs(), kSettingsPref);
+      update->Set("historyCleanup", std::move(options));
+    }
+    Configure();
+    return true;
+  }
+
+  void Configure() {
+    const auto options = Read();
+    base::TimeDelta interval;
+    if (options.FindBool("scheduled").value_or(false)) {
+      const int count = options.FindInt("interval").value_or(24);
+      const auto* unit = options.FindString("unit");
+      interval = unit && *unit == "minutes" ? base::Minutes(count)
+                 : unit && *unit == "days" ? base::Days(count)
+                 : base::Hours(count);
+    }
+    if (schedule_initialized_ && interval == interval_) return;
+    const bool restoring_schedule = !schedule_initialized_;
+    schedule_initialized_ = true;
+    interval_ = interval;
+    timer_.Stop();
+    if (!interval_.is_positive()) return;
+
+    const auto now = base::Time::Now();
+    base::Time due = now + interval_;
+    if (restoring_schedule) {
+      const auto* stored_due = options.FindString("nextRun");
+      int64_t micros = 0;
+      if (stored_due && base::StringToInt64(*stored_due, &micros) && micros > 0) {
+        due = std::min(due, base::Time::FromDeltaSinceWindowsEpoch(
+                                base::Microseconds(micros)));
+      }
+    }
+    Schedule(due);
+  }
+
+  bool DeferClose(base::WeakPtr<views::Widget> widget, base::OnceClosure resume) {
+    if (!Read().FindBool("onExit").value_or(false)) return false;
+    if (exit_widget_.get() == widget.get()) return exit_pending_;
+    exit_widget_ = std::move(widget);
+    exit_pending_ = true;
+    auto complete = base::BindOnce(
+        [](base::WeakPtr<AruniHistoryCleanup> self, base::OnceClosure resume, bool) {
+          if (!self) return;
+          self->exit_pending_ = false;
+          base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+              FROM_HERE, std::move(resume));
+        }, weak_.GetWeakPtr(), std::move(resume));
+    if (done_) {
+      exit_done_ = std::move(complete);
+    } else {
+      Run(std::move(complete));
+    }
+    return true;
+  }
+
+  void Run(base::OnceCallback<void(bool)> done) {
+    if (done_) {
+      std::move(done).Run(false);
+      return;
+    }
+    const auto options = Read();
+    const auto* exceptions = options.FindString("exceptions");
+    auto domains = Domains(exceptions ? *exceptions : "");
+    const bool clear_history = options.FindBool("history").value_or(false);
+    const bool clear_downloads = options.FindBool("downloads").value_or(false);
+    if (!domains || ((clear_history || clear_downloads) &&
+        !profile_->GetPrefs()->GetBoolean(prefs::kAllowDeletingBrowserHistory))) {
+      std::move(done).Run(false);
+      return;
+    }
+    domains_ = std::move(*domains);
+    end_ = base::Time::Now();
+    const auto* range = options.FindString("range");
+    const auto value = range ? std::string_view(*range) : "day";
+    begin_ = value == "hour" ? end_ - base::Hours(1)
+             : value == "day" ? end_ - base::Days(1)
+             : value == "week" ? end_ - base::Days(7)
+             : value == "month" ? end_ - base::Days(28)
+             : base::Time();
+    using Remover = content::BrowsingDataRemover;
+    mask_ = 0;
+    if (clear_downloads) mask_ |= Remover::DATA_TYPE_DOWNLOADS;
+    if (options.FindBool("cache").value_or(false)) mask_ |= Remover::DATA_TYPE_CACHE;
+    if (options.FindBool("cookies").value_or(false)) mask_ |= Remover::DATA_TYPE_COOKIES;
+    if (options.FindBool("storage").value_or(false)) mask_ |= Remover::DATA_TYPE_DOM_STORAGE;
+    done_ = std::move(done);
+    if (!clear_history) {
+      RemoveOtherData();
+      return;
+    }
+    auto* service = HistoryServiceFactory::GetForProfile(
+        profile_, ServiceAccessType::EXPLICIT_ACCESS);
+    if (!service) {
+      Finish(false);
+    } else if (domains_.empty()) {
+      ExpireVisits(*service, {});
+    } else {
+      service->ScheduleDBTask(
+          FROM_HERE, std::make_unique<AruniHistoryCleanupFilter>(
+              domains_, begin_,
+              base::BindOnce(&AruniHistoryCleanup::OnVisits, weak_.GetWeakPtr())),
+          &tracker_);
+    }
+  }
+
+ private:
+  static std::optional<std::set<std::string>> Domains(std::string_view text) {
+    std::set<std::string> result;
+    for (auto line : base::SplitStringPiece(text, "\n", base::TRIM_WHITESPACE,
+                                            base::SPLIT_WANT_NONEMPTY)) {
+      GURL url(base::StrCat({"https://", line}));
+      if (!url.is_valid() || !url.has_host() || url.has_username() ||
+          url.has_password() || url.has_port() || url.path() != "/" ||
+          url.has_query() || url.has_ref()) return std::nullopt;
+      auto site = net::registry_controlled_domains::GetDomainAndRegistry(
+          url, net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
+      result.emplace(site.empty() ? url.host() : std::string_view(site));
+    }
+    return result;
+  }
+
+  void Schedule(base::Time due) {
+    {
+      ScopedDictPrefUpdate update(profile_->GetPrefs(), kSettingsPref);
+      update->EnsureDict("historyCleanup")->Set("nextRun", base::NumberToString(
+          due.ToDeltaSinceWindowsEpoch().InMicroseconds()));
+    }
+    timer_.Start(FROM_HERE, std::max(base::TimeDelta(), due - base::Time::Now()),
+                 this, &AruniHistoryCleanup::RunScheduled);
+  }
+
+  void RunScheduled() {
+    Schedule(base::Time::Now() + interval_);
+    Run(base::BindOnce([](bool) {}));
+  }
+
+  void OnVisits(AruniHistoryCleanupFilter::Result urls) {
+    auto* service = HistoryServiceFactory::GetForProfile(
+        profile_, ServiceAccessType::EXPLICIT_ACCESS);
+    if (!service || !urls) {
+      Finish(false);
+    } else if (urls->empty()) {
+      RemoveOtherData();
+    } else {
+      ExpireVisits(*service, *urls);
+    }
+  }
+
+  void ExpireVisits(history::HistoryService& service, const std::set<GURL>& urls) {
+    service.ExpireHistoryBetween(
+        urls, std::nullopt, begin_, end_, /*user_initiated=*/true,
+        base::BindOnce(&AruniHistoryCleanup::RemoveOtherData, weak_.GetWeakPtr()),
+        &tracker_);
+  }
+
+  void RemoveOtherData() {
+    if (!mask_) {
+      Finish(true);
+      return;
+    }
+    using Filter = content::BrowsingDataFilterBuilder;
+    using Remover = content::BrowsingDataRemover;
+    auto filter = Filter::Create(Filter::Mode::kPreserve,
+                                 Filter::OriginMatchingMode::kOriginInAllContexts);
+    for (const auto& domain : domains_) filter->AddRegisterableDomain(domain);
+    auto* remover = profile_->GetBrowsingDataRemover();
+    removal_.Observe(remover);
+    remover->RemoveWithFilterAndReply(begin_, end_, mask_,
+        Remover::ORIGIN_TYPE_UNPROTECTED_WEB, std::move(filter), this);
+  }
+
+  void OnBrowsingDataRemoverDone(uint64_t failed_data_types) override {
+    removal_.Reset();
+    Finish(failed_data_types == 0);
+  }
+
+  void Finish(bool ok) {
+    auto done = std::move(done_);
+    auto exit = std::move(exit_done_);
+    auto self = weak_.GetWeakPtr();
+    std::move(done).Run(ok);
+    if (self && exit) self->Run(std::move(exit));
+  }
+
+  const raw_ptr<Profile> profile_;
+  base::TimeDelta interval_;
+  bool schedule_initialized_ = false;
+  base::OneShotTimer timer_;
+  base::CancelableTaskTracker tracker_;
+  base::ScopedObservation<content::BrowsingDataRemover,
+                          content::BrowsingDataRemover::Observer> removal_{this};
+  base::OnceCallback<void(bool)> done_;
+  base::OnceCallback<void(bool)> exit_done_;
+  base::WeakPtr<views::Widget> exit_widget_;
+  bool exit_pending_ = false;
+  std::set<std::string> domains_;
+  base::Time begin_;
+  base::Time end_;
+  uint64_t mask_ = 0;
+  base::WeakPtrFactory<AruniHistoryCleanup> weak_{this};
+};
+#endif
 
 GURL TranslationModelUrl(std::string_view sha256) {
   if (sha256.size() != 64) return {};
@@ -1531,6 +1938,36 @@ base::ListValue ReadDownloads(content::DownloadManager* manager) {
 }
 }  // namespace
 
+#if BUILDFLAG(IS_WIN)
+aruni::VisionContext::VisionContext(bool english, Action action)
+    : english(english), action(std::move(action)) {}
+aruni::VisionContext::~VisionContext() = default;
+
+bool aruni::DeferCloseForHistoryCleanup(BrowserWindowInterface* browser,
+                                        base::OnceClosure resume) {
+  auto* profile = browser->GetProfile();
+  auto* window = WebUIBrowserWindow::FromBrowser(browser);
+  if (!window || !window->widget() || profile->IsOffTheRecord() ||
+      profile->ShutdownStarted()) {
+    return false;
+  }
+  bool another_window = false;
+  ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
+      [&](BrowserWindowInterface* candidate) {
+        another_window = candidate != browser && candidate->GetProfile() == profile &&
+                         candidate->GetType() == BrowserWindowInterface::TYPE_NORMAL &&
+                         candidate->GetTabStripModel() &&
+                         !candidate->GetTabStripModel()->empty();
+        return !another_window;
+      });
+  if (another_window) return false;
+  return AruniHistoryCleanup::For(profile).DeferClose(
+      window->widget()->GetWeakPtr(), std::move(resume));
+}
+#endif
+
+
+
 // Counts what Chromium's importers write and routes bookmarks and history
 // through the same duplicate-skipping merge as the Chromium-profile reader.
 class AruniProfileWriter : public ProfileWriter {
@@ -1677,6 +2114,10 @@ base::DictValue AruniMessageHandler::Settings() const {
   if (!settings.FindString("layout")) settings.Set("layout", "compact");  // default compact layout
   if (!settings.FindString("theme")) settings.Set("theme", "system");
   if (!settings.FindString("language")) settings.Set("language", "ru");
+  if (!settings.FindBool("automaticCookieConsent").has_value())
+    settings.Set("automaticCookieConsent", true);
+  if (!settings.FindString("cookieConsentExceptions"))
+    settings.Set("cookieConsentExceptions", "");
   if (!settings.FindBool("videoTranslationEnabled").has_value())
     settings.Set("videoTranslationEnabled", true);
   if (!settings.FindString("performanceMode")) settings.Set("performanceMode", "balanced");
@@ -2056,7 +2497,26 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
     ScheduleState();
   };
   auto fail = [&](const char* message) { Reply(id, false, base::Value(message)); };
-  if (action == "browser.state.get") { ok(base::Value(Snapshot())); return; }
+  if (action == "browser.state.get") {
+    ok(base::Value(Snapshot()));
+#if BUILDFLAG(IS_WIN)
+    // A live browser shell has initialized and answered its first state query.
+    wchar_t event_name[256] = {};
+    const DWORD length = ::GetEnvironmentVariableW(
+        L"SANDER_UPDATE_READY", event_name, std::size(event_name));
+    if (length && length < std::size(event_name)) {
+      ::SetEnvironmentVariableW(L"SANDER_UPDATE_READY", nullptr);
+      if (std::wstring_view(event_name).starts_with(
+              L"Local\\SanderStripa.UpdateReady.Aruni.")) {
+        if (HANDLE ready = ::OpenEventW(EVENT_MODIFY_STATE, FALSE, event_name)) {
+          ::SetEvent(ready);
+          ::CloseHandle(ready);
+        }
+      }
+    }
+#endif
+    return;
+  }
   if (action.starts_with("onboarding.")) {
     auto* profile = browser_->GetProfile();
     if (!IsFirstRunPending(*profile)) {
@@ -2748,6 +3208,8 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
     }
     const GURL page = active->GetLastCommittedURL();
     int command = 1;
+    auto* page_view = active->GetRenderWidgetHostView();
+    const auto selection = page_view ? page_view->GetSelectedText() : std::u16string();
     const auto settings = Settings();
     auto* profile = browser_->GetProfile();
     const auto adblock = ReadAdblockSettings(profile->GetPrefs());
@@ -2765,6 +3227,13 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
       aruni::MenuModel entries = {
           {1, en ? L"Copy address" : L"Копировать адрес"},
           {3, en ? L"Find in page" : L"Найти на странице", L"Ctrl+F"}};
+      if (page.SchemeIsHTTPOrHTTPS()) {
+        entries.push_back({5, en ? L"Create QR code" : L"Создать QR-код"});
+        if (!selection.empty() && selection.size() <= 4096) {
+          entries.push_back({6, en ? L"Create QR code from selection"
+                                   : L"Создать QR-код из выделенного текста"});
+        }
+      }
       if (page.SchemeIsHTTPOrHTTPS() && !profile->IsOffTheRecord()) {
         entries.push_back({4, blocking
             ? (en ? L"Disable ad blocking on this site" : L"Отключить блокировку рекламы на этом сайте")
@@ -2784,6 +3253,11 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
           .WriteText(base::UTF8ToUTF16(page.spec()));
     } else if (command == 3) {
       web_ui()->CallJavascriptFunctionUnsafe("__aruniEmit", base::Value("requestFind"));
+    } else if (command == 5 || command == 6) {
+      base::DictValue qr;
+      qr.Set("text", command == 6 ? base::UTF16ToUTF8(selection) : page.spec());
+      web_ui()->CallJavascriptFunctionUnsafe(
+          "__aruniEmit", base::Value("qrRequest"), base::Value(std::move(qr)));
     } else if (command == 4) {
       auto* current = model->GetActiveWebContents();
       if (current == active && current->GetLastCommittedURL() == page) {
@@ -4027,7 +4501,10 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
           (key == "performanceMode" && value.is_string() &&
            (value.GetString() == "balanced" || value.GetString() == "performance" ||
             value.GetString() == "eco")) ||
-          ((key == "freezeBackgroundTabs" || key == "videoTranslationEnabled") && value.is_bool()) ||
+          ((key == "freezeBackgroundTabs" || key == "videoTranslationEnabled" ||
+            key == "automaticCookieConsent") && value.is_bool()) ||
+          (key == "cookieConsentExceptions" && value.is_string() &&
+           value.GetString().size() <= 16384) ||
           (key == "backgroundTabTimeout" && value.is_string() &&
            (value.GetString() == "60" || value.GetString() == "300" ||
             value.GetString() == "900" || value.GetString() == "1800")) ||
@@ -4094,6 +4571,51 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
     if (startup) SessionStartupPref::SetStartupPref(profile_prefs, *startup);
     if (payload.GetDict().FindString("searchEngine")) SyncSelectedSearchEngine();
     ok(base::Value(Settings())); return;
+  }
+  if (action == "browser.vision.resource") {
+    static constexpr auto kResources = base::MakeFixedFlatMap<std::string_view, int>({
+        {"qr-engine", IDR_WEBUI_BROWSER_ARUNI_THIRD_PARTY_VISION_ZXING_READER_WASM},
+        {"ocr-eng", IDR_WEBUI_BROWSER_ARUNI_THIRD_PARTY_VISION_LANG_ENG_TRAINEDDATA_GZ},
+        {"ocr-rus", IDR_WEBUI_BROWSER_ARUNI_THIRD_PARTY_VISION_LANG_RUS_TRAINEDDATA_GZ},
+    });
+    const auto found = payload.is_string() ? kResources.find(payload.GetString())
+                                          : kResources.end();
+    if (found == kResources.end()) {
+      fail("Unknown local vision resource");
+      return;
+    }
+    const auto data =
+        ui::ResourceBundle::GetSharedInstance().LoadDataResourceString(found->second);
+    if (data.empty()) {
+      fail("Local vision resource unavailable");
+      return;
+    }
+    Reply(id, true, base::Value(base::Base64Encode(data)));
+    return;
+  }
+  if (action == "browser.vision.capture") {
+    if (!active) {
+      fail("No visible page");
+      return;
+    }
+    CaptureVisionRegion(active);
+    ok();
+    return;
+  }
+  if (action == "browser.features.open") {
+    const auto settings = Settings();
+    const auto* language = settings.FindString("language");
+    const auto* theme = settings.FindString("theme");
+    const std::string url = base::StrCat({
+        "chrome://new-tab-page/aruni/features.html?language=",
+        language && *language == "en" ? "en" : "ru",
+        "&theme=", theme && (*theme == "light" || *theme == "dark")
+                        ? *theme : "system"});
+    NavigateParams params(browser_, GURL(url), ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
+    params.disposition = WindowOpenDisposition::kNewForegroundTab;
+    Navigate(&params);
+    ok();
+    return;
   }
   if (action == "browser.newTab") {
     const auto url = PreferredPage(Settings(), "newTabMode", "newTabUrl",
@@ -4248,6 +4770,30 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
     return;
   }
 #if BUILDFLAG(IS_WIN)
+  if (action.starts_with("settings.history.cleanup.")) {
+    auto* profile = browser_->GetProfile();
+    if (profile->IsOffTheRecord()) {
+      fail("Browsing data cleanup is unavailable");
+      return;
+    }
+    auto& cleanup = AruniHistoryCleanup::For(profile);
+    if (action == "settings.history.cleanup.read") {
+      ok(base::Value(cleanup.Read()));
+    } else if (action == "settings.history.cleanup.save" && payload.is_dict() &&
+               cleanup.Save(payload.GetDict())) {
+      ok(base::Value(cleanup.Read()));
+    } else if (action == "settings.history.cleanup.run" && payload.is_bool() &&
+               payload.GetBool()) {
+      cleanup.Run(base::BindOnce(
+          [](base::WeakPtr<AruniMessageHandler> self, base::Value id, bool result) {
+            if (self) self->Reply(id, result, result ? base::Value()
+                : base::Value("Could not clear selected browsing data"));
+          }, weak_factory_.GetWeakPtr(), id.Clone()));
+    } else {
+      fail("Invalid browsing data cleanup request");
+    }
+    return;
+  }
   if (action == "settings.history.query" || action == "settings.history.remove" ||
       action == "settings.history.clear") {
     auto* profile = browser_->GetProfile();
@@ -4361,6 +4907,13 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
       fail("Invalid operation");
       return;
     }
+#if BUILDFLAG(IS_WIN)
+    if (op != "metrics" && op != "disk" && AruniUpdateSession::HasUpdater()) {
+      static base::NoDestructor<AruniUpdateSession> updates;
+      ok(base::Value(updates->Perform(op)));
+      return;
+    }
+#endif
     base::CommandLine command(base::PathService::CheckedGet(base::DIR_EXE)
                                   .AppendASCII("aruni-settings.exe"));
     command.AppendArg(op);
@@ -4926,7 +5479,14 @@ void AruniMessageHandler::SendState() {
     if (tab_state_pending_) {
       tab_state_pending_ = false;
       SyncBackgroundTabs(false);
+#if BUILDFLAG(IS_WIN)
+      if (!browser_->GetProfile()->IsOffTheRecord()) {
+        AruniHistoryCleanup::For(browser_->GetProfile()).Configure();
+      }
+#endif
       SyncCosmeticFilters();
+      SyncImagePreview();
+      SyncCookieConsent();
       SyncVideoDocuments();
       // Aruni: many observers schedule identical snapshots (measured 5 of 6
       // pushes unchanged when closing a tab); each one re-rendered the shell.
@@ -5692,6 +6252,176 @@ void AruniMessageHandler::FinishVideoAuthorization(content::WeakDocumentPtr docu
     model->CloseWebContentsAt(index, TabCloseTypes::CLOSE_USER_GESTURE);
 }
 #endif
+
+void AruniMessageHandler::SyncCookieConsent() {
+#if BUILDFLAG(IS_WIN)
+  auto* contents = browser_->GetTabStripModel()->GetActiveWebContents();
+  if (!contents) return;
+  auto* frame = contents->GetPrimaryMainFrame();
+  const GURL page = frame->GetLastCommittedURL();
+  if (!frame->IsRenderFrameLive() || !page.SchemeIsHTTPOrHTTPS()) return;
+
+  const auto settings = Settings();
+  bool enabled = settings.FindBool("automaticCookieConsent").value_or(true);
+  if (enabled) {
+    if (const auto* exceptions = settings.FindString("cookieConsentExceptions")) {
+      for (auto line : base::SplitStringPiece(*exceptions, "\n",
+                                              base::TRIM_WHITESPACE,
+                                              base::SPLIT_WANT_NONEMPTY)) {
+        const GURL exception(base::StrCat({"https://", line}));
+        if (exception.is_valid() && exception.has_host() &&
+            !exception.has_username() && !exception.has_password() &&
+            !exception.has_port() && exception.path() == "/" &&
+            !exception.has_query() && !exception.has_ref() &&
+            page.DomainIs(exception.host())) {
+          enabled = false;
+          break;
+        }
+      }
+    }
+  }
+  if (!enabled) {
+    frame->ExecuteJavaScriptInIsolatedWorld(
+        u"globalThis.__aruniConsent?.stop();delete globalThis.__aruniConsent;",
+        base::NullCallback(), ISOLATED_WORLD_ID_CHROME_INTERNAL);
+    consent_document_ = {};
+    return;
+  }
+  if (consent_document_.AsRenderFrameHostIfValid() == frame) return;
+  consent_document_ = frame->GetWeakDocumentPtr();
+  const auto script = ui::ResourceBundle::GetSharedInstance().LoadDataResourceString(
+      IDR_WEBUI_BROWSER_ARUNI_COOKIE_CONSENT_JS);
+  frame->ExecuteJavaScriptInIsolatedWorld(base::UTF8ToUTF16(script),
+      base::NullCallback(), ISOLATED_WORLD_ID_CHROME_INTERNAL);
+#endif
+}
+
+void AruniMessageHandler::CaptureVisionRegion(content::WebContents* contents) {
+  auto* view = contents->GetRenderWidgetHostView();
+  if (!view) return;
+  auto document = contents->GetPrimaryMainFrame()->GetWeakDocumentPtr();
+  view->CopyFromSurface(
+      gfx::Rect(), gfx::Size(), base::Seconds(5),
+      base::BindOnce(
+          [](base::WeakPtr<AruniMessageHandler> self, content::WeakDocumentPtr document,
+             const content::CopyFromSurfaceResult& result) {
+            if (!self || !document.AsRenderFrameHostIfValid()) return;
+            if (!result.has_value()) {
+              self->web_ui()->CallJavascriptFunctionUnsafe(
+                  "__aruniEmit", base::Value("visionRequest"), base::Value());
+              return;
+            }
+            base::ThreadPool::PostTaskAndReplyWithResult(
+                FROM_HERE, {base::TaskPriority::USER_VISIBLE},
+                base::BindOnce([](SkBitmap bitmap) {
+                  return gfx::PNGCodec::FastEncodeBGRASkBitmap(bitmap, false);
+                }, result->bitmap),
+                base::BindOnce(
+                    [](base::WeakPtr<AruniMessageHandler> self, content::WeakDocumentPtr document,
+                       std::optional<std::vector<uint8_t>> png) {
+                      if (!self || !self->IsJavascriptAllowed()) return;
+                      auto* frame = document.AsRenderFrameHostIfValid();
+                      if (!frame || content::WebContents::FromRenderFrameHost(frame) !=
+                                        self->browser_->GetTabStripModel()->GetActiveWebContents()) {
+                        return;
+                      }
+                      base::DictValue event;
+                      event.Set("mode", "region");
+                      if (png && !png->empty() && png->size() <= 20 * 1024 * 1024) {
+                        event.Set("image", base::StrCat(
+                            {"data:image/png;base64,", base::Base64Encode(base::span(*png))}));
+                      }
+                      self->web_ui()->CallJavascriptFunctionUnsafe(
+                          "__aruniEmit", base::Value("visionRequest"),
+                          base::Value(std::move(event)));
+                    }, self, document));
+          }, weak_factory_.GetWeakPtr(), document));
+}
+
+void AruniMessageHandler::SyncImagePreview() {
+#if BUILDFLAG(IS_WIN)
+  auto* contents = browser_->GetTabStripModel()->GetActiveWebContents();
+  if (!contents) return;
+  const auto settings = Settings();
+  const auto* language = settings.FindString("language");
+  aruni::VisionContext::Set(
+      contents, language && *language == "en",
+      base::BindRepeating(
+          [](base::WeakPtr<AruniMessageHandler> self, aruni::VisionCommand command,
+             content::WeakDocumentPtr document, std::u16string selection, GURL url) {
+            if (!self || !self->IsJavascriptAllowed()) return;
+            auto* frame = document.AsRenderFrameHostIfValid();
+            if (!frame) return;
+            auto* visible = self->browser_->GetTabStripModel()->GetActiveWebContents();
+            if (!visible) return;
+            if (command == aruni::VisionCommand::kReadRegion) {
+              self->CaptureVisionRegion(visible);
+              return;
+            }
+            if (command == aruni::VisionCommand::kLinkQR ||
+                command == aruni::VisionCommand::kSelectionQR) {
+              base::DictValue event;
+              event.Set("text", command == aruni::VisionCommand::kSelectionQR
+                                    ? base::UTF16ToUTF8(selection) : url.spec());
+              self->web_ui()->CallJavascriptFunctionUnsafe(
+                  "__aruniEmit", base::Value("qrRequest"), base::Value(std::move(event)));
+              return;
+            }
+            auto* source = content::WebContents::FromRenderFrameHost(frame);
+            if (!source || (!url.SchemeIsHTTPOrHTTPS() && !url.SchemeIs("data") &&
+                            !url.SchemeIs("blob"))) {
+              return;
+            }
+            source->DownloadImageInFrame(
+                frame->GetGlobalId(), url, false, gfx::Size(), 2400, false,
+                base::BindOnce(
+                    [](base::WeakPtr<AruniMessageHandler> self,
+                       content::WeakDocumentPtr document, aruni::VisionCommand command,
+                       int, int, const GURL&, const std::vector<SkBitmap>& images,
+                       const std::vector<gfx::Size>&) {
+                      if (!self || !document.AsRenderFrameHostIfValid()) return;
+                      auto reply = base::BindOnce(
+                          [](base::WeakPtr<AruniMessageHandler> self,
+                             content::WeakDocumentPtr document, aruni::VisionCommand command,
+                             std::optional<std::vector<uint8_t>> png) {
+                            if (!self || !self->IsJavascriptAllowed() ||
+                                !document.AsRenderFrameHostIfValid()) return;
+                            base::DictValue event;
+                            event.Set("mode", command == aruni::VisionCommand::kReadQR
+                                                  ? "qr" : "image");
+                            if (png && !png->empty() && png->size() <= 20 * 1024 * 1024) {
+                              event.Set("image", base::StrCat({"data:image/png;base64,",
+                                  base::Base64Encode(base::span(*png))}));
+                            }
+                            self->web_ui()->CallJavascriptFunctionUnsafe(
+                                "__aruniEmit", base::Value("visionRequest"),
+                                base::Value(std::move(event)));
+                          }, self, document, command);
+                      if (images.empty()) {
+                        std::move(reply).Run(std::nullopt);
+                        return;
+                      }
+                      base::ThreadPool::PostTaskAndReplyWithResult(
+                          FROM_HERE, {base::TaskPriority::USER_VISIBLE},
+                          base::BindOnce([](SkBitmap bitmap) {
+                            return gfx::PNGCodec::FastEncodeBGRASkBitmap(bitmap, false);
+                          }, images.front()),
+                          std::move(reply));
+                    }, self, document, command));
+          }, weak_factory_.GetWeakPtr()));
+  auto* frame = contents->GetPrimaryMainFrame();
+  if (!frame->IsRenderFrameLive() ||
+      !frame->GetLastCommittedURL().SchemeIsHTTPOrHTTPS() ||
+      image_preview_document_.AsRenderFrameHostIfValid() == frame) {
+    return;
+  }
+  image_preview_document_ = frame->GetWeakDocumentPtr();
+  const auto script = ui::ResourceBundle::GetSharedInstance().LoadDataResourceString(
+      IDR_WEBUI_BROWSER_ARUNI_IMAGE_PREVIEW_JS);
+  frame->ExecuteJavaScriptInIsolatedWorld(base::UTF8ToUTF16(script),
+      base::NullCallback(), ISOLATED_WORLD_ID_CHROME_INTERNAL);
+#endif
+}
 
 void AruniMessageHandler::SyncVideoDocuments() {
 #if BUILDFLAG(IS_WIN)

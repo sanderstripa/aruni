@@ -668,7 +668,8 @@ class AruniHistoryCleanup final : public base::SupportsUserData::Data,
     for (const auto& domain : domains_) filter->AddRegisterableDomain(domain);
     auto* remover = profile_->GetBrowsingDataRemover();
     removal_.Observe(remover);
-    remover->RemoveWithFilterAndReply(begin_, end_, mask_,
+    // Chromium timestamps uncommitted local storage when it enumerates usage.
+    remover->RemoveWithFilterAndReply(begin_, base::Time::Max(), mask_,
         Remover::ORIGIN_TYPE_UNPROTECTED_WEB, std::move(filter), this);
   }
 

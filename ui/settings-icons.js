@@ -33,6 +33,7 @@
     disk:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 13h18m-5 3h2"/>',
     performance:'<path d="M3 18a9 9 0 1 1 18 0M12 15l5-7M4 18h16"/><circle cx="12" cy="15" r="2"/>',
     profiles:'<circle cx="10" cy="7.5" r="3.5"/><path d="M3.5 20v-2a6.5 6.5 0 0 1 13 0v2M17 4a3.5 3.5 0 0 1 0 7M19 14a5 5 0 0 1 2 4v2"/>',
+    features:'<path d="M12 3.5v5m0 7v5m8.5-8.5h-5m-7 0h-5m2.5-6 3.5 3.5m5 5 3.5 3.5m0-12-3.5 3.5m-5 5-3.5 3.5"/><circle cx="12" cy="12" r="3.5"/>',
     about:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>',
     close:'<path d="m6.5 6.5 11 11m0-11-11 11"/>',
     chevron:'<path d="m9 6 6 6-6 6"/>',

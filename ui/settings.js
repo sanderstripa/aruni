@@ -78,7 +78,7 @@
   permissions.rows.push(...exceptions.rows);
   permissions.ru='Разрешения сайтов';
   const historySection={id:'history',ru:'История',en:'History',
-    hint:'Последние посещения и поиск по истории.',enHint:'Recent visits and history search.',
+    hint:'Открытие полной истории и управление очисткой.',enHint:'Open the full history and manage cleanup.',
     groups:[group('Параметры истории','History preferences',historyGroup.rows.slice(0,3))]};
   old.sites.groups=[permissions,ads,group('Согласие на cookies','Cookie consent',[
     row('automaticCookieConsent','Разрешать только необходимые cookies','Allow only essential cookies','toggle',[],
@@ -233,7 +233,10 @@
       operation='check';
     }finally{clearInterval(timer);updateBusy=false;refreshUpdate()}
   }
-  sections.splice(0,sections.length,old.general,old.interface,old.tabs,old.search,historySection,old.sites,old.vpn,mcp,reading,translation,extensions,performance,old.profiles,old.updates);
+  const featuresSection={id:'features',ru:'Возможности Aruni',en:'Aruni features',
+    hint:'Что умеет браузер и где найти нужные команды.',
+    enHint:'What the browser can do and where to find its commands.',groups:[]};
+  sections.splice(0,sections.length,old.general,old.interface,old.tabs,old.search,historySection,old.sites,old.vpn,mcp,reading,translation,extensions,performance,old.profiles,featuresSection,old.updates);
   document.querySelector('.search-box').prepend(icon('search'));
   for(const id of ['closeSettings','clearSearch','closeAction'])$(id).replaceChildren(icon('close'));
   function get(r){if(r.key==='startupMode'&&r.type==='toggle')return current.settings.startupMode==='continue';if(r.field)return current[r.store][r.field];if(r.key==='bookmarksBarMode'&&current.settings.bookmarksBarPosition==='hidden')return 'never';if(r.store==='permissions')return current.rules.defaults[r.key];if(r.store==='blocking')return current.rules.blocking.enabled;return current[r.store][r.key];}
@@ -428,7 +431,7 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
     await window.browserShell.openHistory(clear);
     await requestClose();
   }
-  function renderHistoryCleanup(content, reload){
+  function renderHistoryCleanup(content){
     const card=el('article',undefined,'card settings-history');
     card.append(el('h3',t('Автоматическая очистка','Automatic cleanup')));
     const form=el('div'), status=el('p');
@@ -511,7 +514,6 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
           });
           if(execute){
             await invoke('history.cleanup.run',true);
-            await reload();
           }
           status.textContent=execute?t('Данные очищены.','Data cleared.'):t('Настройки сохранены.','Settings saved.');
           return true;
@@ -527,76 +529,49 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
     });
   }
   function renderHistory(content){
-    const card=el('article',undefined,'card settings-history');
-    const controls=el('div',undefined,'settings-history-controls');
-    const search=el('input');search.type='search';
-    search.placeholder=t('Поиск по названию или адресу','Search titles or URLs');
-    search.setAttribute('aria-label',search.placeholder);
-    const status=el('p');status.setAttribute('role','status');
-    const list=el('div');
-    let revision=0,timer;
-    async function load(){
-      const request=++revision;
-      try{
-        const rows=await invoke('history.query',{search:search.value.trim()});
-        if(request!==revision||!card.isConnected)return;
-        list.replaceChildren();
-        status.textContent=rows.length?'':search.value.trim()?t('Ничего не найдено','No results found'):t('История пока пуста','No history yet');
-        let day;
-        const dateFormat=new Intl.DateTimeFormat(t('ru','en'),{dateStyle:'long'});
-        const timeFormat=new Intl.DateTimeFormat(t('ru','en'),{timeStyle:'short'});
-        for(const row of rows){
-          const date=dateFormat.format(row.visited);
-          if(date!==day){list.append(el('h3',date));day=date;}
-          const item=el('div',undefined,'row');
-          const info=el('span');
-          const link=el('a',row.title||row.url);link.href=row.url;
-          link.onclick=async event=>{
-            event.preventDefault();
-            try{await window.browserShell.openTab(row.url);await requestClose();}catch(error){report(error);}
-          };
-          info.append(link,el('small',row.url));
-          const remove=button(t('Удалить','Remove'),async()=>{
-            await invoke('history.remove',{url:row.url,stamp:row.stamp});
-            await load();
-          });
-          remove.setAttribute('aria-label',t('Удалить посещение: ','Remove visit: ')+(row.title||row.url));
-          item.append(info,el('small',timeFormat.format(row.visited)),remove);
-          list.append(item);
-        }
-      }catch{
-        if(request!==revision||!card.isConnected)return;
-        list.replaceChildren();
-        status.textContent=t('Не удалось загрузить историю.','Could not load history.');
-      }
-    }
-    search.oninput=()=>{++revision;clearTimeout(timer);timer=setTimeout(load,180);};
-    const clear=button(t('Очистить историю…','Clear history…'),()=>dialog(t('Очистить историю','Clear history'),box=>{
-      const label=el('label',t('Период','Time range'));
-      const range=el('select');
-      for(const [value,ru,en] of [['hour','Последний час','Last hour'],['day','Последние 24 часа','Last 24 hours'],['week','Последние 7 дней','Last 7 days'],['month','Последние 4 недели','Last 4 weeks'],['all','Всё время','All time']]){
-        range.add(new Option(t(ru,en),value));
-      }
-      label.append(range);
-      const confirm=button(t('Удалить посещения','Delete visits'),async()=>{
-        confirm.disabled=true;
-        try{await invoke('history.clear',{range:range.value});$('actionDialog').close();await load();}
-        catch{$('actionMessage').textContent=t('Не удалось очистить историю.','Could not clear history.');}
-        finally{confirm.disabled=false;}
-      });
-      box.append(label,confirm);
-    }));
-    controls.append(search,button(t('Вся история','Full history'),()=>openHistoryTab()),clear);
-    card.append(controls,status,list);
-    content.append(card);
+    const card=el('article',undefined,'card');
+    const line=el('div',undefined,'row');
+    const title=el('span');
+    title.append(el('b',t('История посещений','Browsing history')));
     if(state.incognito){
-      controls.hidden=true;
-      status.textContent=t('История недоступна в инкогнито.','History is unavailable in incognito.');
+      title.append(el('small',t('История недоступна в инкогнито.','History is unavailable in incognito.')));
     }else{
-      renderHistoryCleanup(content,load);
-      status.textContent=t('Загрузка истории…','Loading history…');
-      void load();
+      line.append(button(t('Открыть историю','Open history'),()=>openHistoryTab().catch(report)));
     }
+    line.prepend(title);
+    card.append(line);
+    content.append(card);
+    if(!state.incognito)renderHistoryCleanup(content);
+  }
+  function renderFeatures(content){
+    const features=t('ru','en')==='en' ? [
+    ['VPN and routing', 'Use VLESS with Xray or TSudoku 2.0. Add sites under VPN settings to connect to them directly.'],
+    ['Keyboard and toolbar', 'Press Ctrl+H for history and Ctrl+Shift+Delete to clear browsing data. Right-click a free part of the toolbar for browser commands and drag it to move the window.'],
+    ['Cookies and site data', 'Aruni rejects optional cookies on supported banners. Manage this preference and site exceptions in Privacy and security.'],
+    ['QR codes', 'Create QR codes from pages, links and selections or scan an image from its context menu. Copy or save generated codes as PNG.'],
+    ['Automatic cleanup', 'Choose what to clear on a schedule or when the browser closes. Keep data from specific domains or start cleanup manually in History settings.'],
+    ['Text recognition', 'Recognize Russian and English text locally from an image or a selected region of the visible page. Edit or copy the result.'],
+    ['Image preview', 'Hover over a picture and hold Alt to enlarge it. Release Alt to close the preview.'],
+    ['Reading and translation', 'Open Reading mode for a simplified article view or translate supported languages on your device.'],
+  ] : [
+    ['VPN и маршрутизация', 'Подключайтесь через VLESS с Xray или через TSudoku 2.0. В настройках VPN можно указать сайты, которые будут открываться напрямую.'],
+    ['Горячие клавиши и панель', 'Ctrl+H открывает историю, Ctrl+Shift+Delete открывает очистку данных. Нажмите правой кнопкой на свободной части панели для доступа к командам или перетащите её, чтобы переместить окно.'],
+    ['Cookies и данные сайтов', 'Aruni отклоняет необязательные cookies в поддерживаемых баннерах. Управление и исключения для сайтов доступны в разделе «Конфиденциальность и защита».'],
+    ['QR-коды', 'Создавайте QR-коды из страниц, ссылок и выделенного текста или распознавайте коды через меню изображения. Готовый код можно скопировать или сохранить в PNG.'],
+    ['Автоматическая очистка', 'В разделе «История» выберите данные для очистки по расписанию или при закрытии браузера. Там же можно указать исключения и запустить очистку вручную.'],
+    ['Распознавание текста', 'Aruni распознаёт русский и английский текст на изображениях и в выбранной области видимой страницы. Результат можно отредактировать и скопировать.'],
+    ['Предпросмотр изображений', 'Наведите курсор на изображение и удерживайте Alt для увеличения. Отпустите Alt, чтобы закрыть предпросмотр.'],
+    ['Чтение и перевод', 'Откройте режим чтения для упрощённого просмотра статьи или переведите текст на устройстве для поддерживаемых языков.'],
+  ];
+    const card=el('article',undefined,'card');
+    for(const [title,description] of features){
+      const line=el('div',undefined,'row');
+      const text=el('span');
+      text.append(el('b',title),el('small',description));
+      line.append(text);
+      card.append(line);
+    }
+    content.append(card);
   }
   function renderSection(){interfacePreview=null;const content=$('sectionContent');content.replaceChildren();const s=sections.find(x=>x.id===section);if(!s)return;const h=el('header',undefined,'section-heading');const words=el('div');words.append(el('p',t(s.hint,s.enHint)));h.append(icon(s.id),words);if(section==='about'){
       const logo=el('img');logo.src='aruni-icon-new.png';logo.width=76;logo.height=76;logo.alt='';
@@ -606,6 +581,7 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
     }
     content.append(h);
     if(section==='history')renderHistory(content);
+    if(section==='features')renderFeatures(content);
     for(const g of s.groups){if(g.rows.some(r=>r.key==='checkUpdates')){
       const updates=el('div',undefined,'row about-updates');updates.id='control-settings-checkUpdates';updates.tabIndex=-1;
       const status=el('small','');status.setAttribute('role','status');

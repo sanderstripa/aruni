@@ -35,12 +35,9 @@ body[data-host=overlay]{padding:0;background:transparent}body[data-host=overlay]
 .extension-help{font:var(--type-settingsCaption);color:var(--muted)}.extension-help summary{cursor:pointer;padding:6px 0}.extension-help .note{margin:6px 0}
 
 .settings-history-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px}
-.settings-history-controls[hidden]{display:none}
-.settings-history-controls input{flex:1 1 200px;min-width:0}
 .settings-history>p{margin:0 12px 12px}
 .settings-history>p:empty{display:none}
 .settings-history .row>span{min-width:0;flex:1;overflow:hidden}
-.settings-history .row a,.settings-history .row>span small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Import dialog layout adapted from Chromium settings/people_page/import_data_dialog. */
 dialog.browser-import-dialog {width:min(480px,calc(100vw - 32px));overflow:auto;border-radius:16px;padding:24px}
@@ -242,3 +239,10 @@ dialog.imp2 .imp2-pw small .imp2-chip{display:flex;width:max-content;margin:4px 
   .component-actions input[type=text]{grid-row:auto}
   .resource-card{padding:7px}
 }
+
+.settings-history fieldset {margin:8px 12px; padding:4px 12px; border:1px solid var(--line);border-radius:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
+.settings-history fieldset .row {min-height:36px;padding:4px 0}
+.settings-history>div>.row {min-height:38px;padding-block:5px}
+.settings-history .row:has(textarea) {display:grid;grid-template-columns:1fr;gap:6px;padding-block:8px}
+.settings-history textarea {min-height:48px;height:53px}
+@media(max-width:600px){.settings-history fieldset{grid-template-columns:1fr}}

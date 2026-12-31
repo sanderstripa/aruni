@@ -205,7 +205,6 @@ def plan(source):
         {command:2,label:en?"Downloads":"Загрузки"},
         {command:5,label:en?"History":"История",accelerator:"Ctrl+H"},
         {command:6,label:en?"Clear browsing data…":"Очистить данные браузера…",accelerator:"Ctrl+Shift+Delete"},
-        {command:8,label:en?"Aruni features":"Возможности Aruni"},
         {command:9,label:en?"Recognize text in a region…":"Распознать текст в области…"},
         {type:"separator"},
         {command:3,label:en?"New tab":"Новая вкладка"},
@@ -216,7 +215,6 @@ def plan(source):
       if(command===2)return emit("openDownloads");
       if(command===3)return shell.newTab();
       if(command===7)return invoke("browser.newWindow");
-      if(command===8)return invoke("browser.features.open");
       if(command===9)return invoke("browser.vision.capture");
       if(command===4)return shell.newIncognito();
       if(command===5||command===6)return shell.openHistory(command===6);
@@ -896,7 +894,6 @@ void ProxyConfigMonitor::SetAruniProxyConfig(
         '#include "content/public/browser/web_ui_message_handler.h"\n'
         '#endif')
     home_assets = (
-        "features.html", "features.css", "features.js",
         "geometry.css", "home-i18n.js", "home-native.js", "home.css", "home.html", "home.js",
         "providers/google.png", "providers/perplexity.ico", "select-control.css", "select-control.js", "aruni-home.png",
         "typography.css", "typography.js",

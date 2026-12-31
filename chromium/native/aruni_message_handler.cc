@@ -4591,21 +4591,6 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
     ok();
     return;
   }
-  if (action == "browser.features.open") {
-    const auto settings = Settings();
-    const auto* language = settings.FindString("language");
-    const auto* theme = settings.FindString("theme");
-    const std::string url = base::StrCat({
-        "chrome://new-tab-page/aruni/features.html?language=",
-        language && *language == "en" ? "en" : "ru",
-        "&theme=", theme && (*theme == "light" || *theme == "dark")
-                        ? *theme : "system"});
-    NavigateParams params(browser_, GURL(url), ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
-    params.disposition = WindowOpenDisposition::kNewForegroundTab;
-    Navigate(&params);
-    ok();
-    return;
-  }
   if (action == "browser.newTab") {
     const auto url = PreferredPage(Settings(), "newTabMode", "newTabUrl",
                                    browser_->GetProfile()->IsOffTheRecord());

@@ -419,39 +419,24 @@ std::optional<base::DictValue> BundledVideoResponse(const base::DictValue& reque
 #endif
 constexpr char kSettingsPref[] = "aruni.settings";
 #if BUILDFLAG(IS_WIN)
-class AruniHistoryCleanupFilter final : public history::HistoryDBTask {
- public:
-  using Result = std::optional<std::set<GURL>>;
-  AruniHistoryCleanupFilter(std::set<std::string> keep, base::Time begin,
-                            base::OnceCallback<void(Result)> done)
-      : keep_(std::move(keep)), begin_(begin), done_(std::move(done)) {}
-  ~AruniHistoryCleanupFilter() override = default;
-
-  bool RunOnDBThread(history::HistoryBackend*, history::HistoryDatabase* db) override {
-    history::URLDatabase::URLEnumerator rows;
-    if (!db || !db->InitURLEnumeratorForEverything(&rows)) return true;
-    result_.emplace();
-    history::URLRow row;
-    while (rows.GetNextURL(&row)) {
-      if ((!begin_.is_null() && row.last_visit() < begin_) ||
-          std::ranges::any_of(keep_, [&](const auto& domain) {
-            return row.url().DomainIs(domain);
-          })) {
-        continue;
-      }
-      result_->insert(row.url());
+std::optional<std::set<GURL>> URLsToClean(
+    history::URLDatabase* db, const std::set<std::string>& keep,
+    base::Time begin) {
+  history::URLDatabase::URLEnumerator rows;
+  if (!db || !db->InitURLEnumeratorForEverything(&rows)) return std::nullopt;
+  std::set<GURL> result;
+  history::URLRow row;
+  while (rows.GetNextURL(&row)) {
+    if ((!begin.is_null() && row.last_visit() < begin) ||
+        std::ranges::any_of(keep, [&](const auto& domain) {
+          return row.url().DomainIs(domain);
+        })) {
+      continue;
     }
-    return true;
+    result.insert(row.url());
   }
-
-  void DoneRunOnMainThread() override { std::move(done_).Run(std::move(result_)); }
-
- private:
-  const std::set<std::string> keep_;
-  const base::Time begin_;
-  base::OnceCallback<void(Result)> done_;
-  Result result_;
-};
+  return result;
+}
 
 class AruniHistoryCleanup final : public base::SupportsUserData::Data,
                                   public content::BrowsingDataRemover::Observer {
@@ -610,11 +595,14 @@ class AruniHistoryCleanup final : public base::SupportsUserData::Data,
     } else if (domains_.empty()) {
       ExpireVisits(*service, {});
     } else {
-      service->ScheduleDBTask(
-          FROM_HERE, std::make_unique<AruniHistoryCleanupFilter>(
-              domains_, begin_,
-              base::BindOnce(&AruniHistoryCleanup::OnVisits, weak_.GetWeakPtr())),
-          &tracker_);
+      service->ScheduleDBTaskForUI(base::BindOnce(
+          [](std::set<std::string> keep, base::Time begin,
+             base::OnceCallback<void(std::optional<std::set<GURL>>)> reply,
+             history::HistoryBackend*, history::URLDatabase* db) {
+            std::move(reply).Run(URLsToClean(db, keep, begin));
+          }, domains_, begin_,
+          base::BindPostTaskToCurrentDefault(base::BindOnce(
+              &AruniHistoryCleanup::OnVisits, weak_.GetWeakPtr()))));
     }
   }
 
@@ -649,7 +637,7 @@ class AruniHistoryCleanup final : public base::SupportsUserData::Data,
     Run(base::BindOnce([](bool) {}));
   }
 
-  void OnVisits(AruniHistoryCleanupFilter::Result urls) {
+  void OnVisits(std::optional<std::set<GURL>> urls) {
     auto* service = HistoryServiceFactory::GetForProfile(
         profile_, ServiceAccessType::EXPLICIT_ACCESS);
     if (!service || !urls) {

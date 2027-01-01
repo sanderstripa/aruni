@@ -879,6 +879,7 @@ void ProxyConfigMonitor::SetAruniProxyConfig(
         '\n    "//chrome/browser/bookmarks",\n'
         '    "//chrome/browser/content_settings:content_settings_factory",\n'
         '    "//chrome/browser/resources/webui_browser:resources",\n'
+        '    "//components/sessions",\n'
         '    "//components/bookmarks/browser",\n'
         '    "//components/content_settings/core/browser",\n'
         '    "//components/url_formatter",\n'
@@ -897,6 +898,8 @@ void ProxyConfigMonitor::SetAruniProxyConfig(
         "geometry.css", "home-i18n.js", "home-native.js", "home.css", "home.html", "home.js",
         "providers/google.png", "providers/perplexity.ico", "select-control.css", "select-control.js", "aruni-home.png",
         "typography.css", "typography.js",
+        "features.html", "features-page.js", "features-gallery.js", "features-gallery.css",
+        "settings.css", "settings-icons.js", "branding/aruni-128.png",
     )
     home_resources = "".join(
         f'  source->AddResourcePath("aruni/{path}",\n'

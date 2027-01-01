@@ -109,6 +109,7 @@
 #include "components/os_crypt/async/browser/os_crypt_async.h"
 #include "components/os_crypt/async/common/encryptor.h"
 #include "components/user_data_importer/utility/bookmark_parser.h"
+#include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_command.h"
 #include "components/sessions/core/session_service_commands.h"
 #include "components/sessions/core/session_types.h"
@@ -2099,6 +2100,7 @@ base::DictValue AruniMessageHandler::Settings() const {
   settings.Set("saveHistory", !browser_->GetProfile()->IsOffTheRecord() &&
                                   !profile_prefs->GetBoolean(prefs::kSavingBrowserHistoryDisabled));
   if (!settings.FindBool("historyGroupDays").has_value()) settings.Set("historyGroupDays", true);
+  settings.Remove("featuresSettingsRequest");
   if (!settings.FindString("historyDefaultFilter")) settings.Set("historyDefaultFilter", "all");
   if (!settings.FindString("layout")) settings.Set("layout", "compact");  // default compact layout
   if (!settings.FindString("theme")) settings.Set("theme", "system");
@@ -2219,6 +2221,18 @@ base::DictValue AruniMessageHandler::Snapshot() const {
   state.Set("bookmarksBarVisible", bookmarks_bar_visible &&
                                       *settings.FindString("bookmarksBarPosition") != "hidden");
   state.Set("settings", std::move(settings));
+  // A capabilities tab can request the actual Aruni settings overlay. Scope
+  // the one-shot handoff to the requesting tab, not all profile windows.
+  if (auto* active = model->GetActiveWebContents()) {
+    const auto& url = active->GetLastCommittedURL();
+    const auto* request = browser_->GetProfile()->GetPrefs()->GetDict(kSettingsPref)
+                              .FindDict("featuresSettingsRequest");
+    if (request && url.SchemeIs("chrome") && url.host() == "new-tab-page" &&
+        url.path() == "/aruni/features.html" &&
+        request->FindInt("tab").value_or(-1) == sessions::SessionTabHelper::IdForTab(active).id()) {
+      state.Set("featuresSettingsRequest", request->Clone());
+    }
+  }
   base::DictValue version;
   version.Set("aruni", kAruniVersion);
   version.Set("chromium", version_info::GetVersionNumber());
@@ -2506,6 +2520,27 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
 #endif
     return;
   }
+  if (action == "browser.features.consumeSettings") {
+    auto* profile = browser_->GetProfile();
+    const auto* request = profile->GetPrefs()->GetDict(kSettingsPref).FindDict("featuresSettingsRequest");
+    const auto* token = request ? request->FindString("token") : nullptr;
+    const auto* section = request ? request->FindString("section") : nullptr;
+    if (!active || !token || !section || !payload.is_string() || payload.GetString() != *token ||
+        request->FindInt("tab").value_or(-1) != sessions::SessionTabHelper::IdForTab(active).id() ||
+        !active->GetLastCommittedURL().SchemeIs("chrome") ||
+        active->GetLastCommittedURL().host() != "new-tab-page" ||
+        active->GetLastCommittedURL().path() != "/aruni/features.html") {
+      fail("Invalid features settings request");
+      return;
+    }
+    const std::string destination = *section;
+    {
+      ScopedDictPrefUpdate update(profile->GetPrefs(), kSettingsPref);
+      update->Remove("featuresSettingsRequest");
+    }
+    ok(base::Value(destination));
+    return;
+  }
   if (action.starts_with("onboarding.")) {
     auto* profile = browser_->GetProfile();
     if (!IsFirstRunPending(*profile)) {
@@ -2614,8 +2649,18 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
       fail("This first-run operation is unavailable");
       return;
     }
+    const bool show_features = action == "onboarding.finish" && request &&
+        !request->FindBool("skip").value_or(false) &&
+        request->FindBool("showFeatures").value_or(false) &&
+        flow.FindInt("step").value_or(0) == 6;
     save();
     ok(base::Value(std::move(flow)));
+    if (show_features) {
+      NavigateParams params(browser_, GURL("chrome://new-tab-page/aruni/features.html"),
+                            ui::PAGE_TRANSITION_LINK);
+      params.disposition = WindowOpenDisposition::kNewForegroundTab;
+      Navigate(&params);
+    }
     return;
   }
 #if BUILDFLAG(IS_WIN)

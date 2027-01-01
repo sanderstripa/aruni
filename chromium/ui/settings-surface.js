@@ -39,7 +39,20 @@ function emitToSettings(event, value) {
   frame.contentWindow.__aruniEmit?.(event, value);
 }
 
-window.browserShell.onState(state => emitToSettings('state', state));
+let featureRequestToken;
+function handleFeatureSettings(state) {
+  const request = state.featuresSettingsRequest;
+  if (!request?.token || request.token === featureRequestToken) return;
+  featureRequestToken = request.token;
+  nativeRequest('browser.features.consumeSettings',request.token).then(section=>{
+    if (['features','vpn','privacy','history','translation','reading','interface','mcp','extensions'].includes(section))
+      window.aruniOpenSettingsSurface(section);
+  }).catch(error=>{featureRequestToken=undefined;console.error(error);});
+}
+window.browserShell.onState(state => {
+  emitToSettings('state', state);
+  handleFeatureSettings(state);
+});
 window.vpn.onState(state => emitToSettings('vpnState', state));
 
 function nativeRequest(action, payload = null) {

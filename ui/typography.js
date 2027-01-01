@@ -49,9 +49,3 @@ new MutationObserver(records=>{for(const r of records){if(r.type==='attributes')
   window.addEventListener('resize',()=>{if(!expanded)hide();});
   window.addEventListener('blur',hide);
 })();
-
-(()=>{
- const script=document.createElement('script');script.src=new URL('select-control.js',document.currentScript.src).href;script.async=false;
- window.aruniSelectReady=new Promise((resolve,reject)=>{script.onload=()=>Promise.resolve(window.aruniSelectControlsReady).then(resolve,reject);script.onerror=()=>reject(Error('Aruni controls could not be loaded'));});
- window.aruniSelectReady.catch(error=>console.error('Aruni controls:',error));document.head.append(script);
-})();

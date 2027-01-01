@@ -964,17 +964,9 @@ void ProxyConfigMonitor::SetAruniProxyConfig(
     renderer = ("const aruniFragment=html=>{const box=document.createElement('div');"
                 "box.setHTML(html,{sanitizer:{}});const fragment=document.createDocumentFragment();"
                 "fragment.append(...box.childNodes);return fragment;};\n" + renderer)
-    typography = replace_once(assets["typography.js"].decode(),
-        "script.src=new URL('select-control.js',document.currentScript.src).href;",
-        "script.src=(window.aruniScriptPolicy??=trustedTypes.createPolicy('aruni-script',{createScriptURL:u=>{"
-        "const x=new URL(u);if(x.origin!==location.origin||!x.pathname.endsWith('/select-control.js'))"
-        "throw new TypeError('Blocked script URL');return x.href;}}))"
-        ".createScriptURL(new URL('select-control.js',document.currentScript.src).href);")
     for written in list(writes):
         if written.endswith("/aruni/renderer.js"):
             writes[written] = renderer.encode()
-        if written.endswith("/aruni/typography.js"):
-            writes[written] = typography.encode()
     name = native_dir + "webui_browser_ui.cc"
     text = replace_once(writes[name].decode(), '#include <array>',
         '#include <array>\n#include "base/strings/strcat.h"')

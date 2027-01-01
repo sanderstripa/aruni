@@ -56,7 +56,7 @@
     $('title').textContent=titles[step-1];$('description').textContent=descriptions[step-1];
     if(step===6&&!flow.privacyApplied)$('description').textContent='Первичная настройка завершена. Остальное можно изменить в настройках в любой момент.';
     const actions=$('actions'),controls=$('controls');
-    const finish=skip=>invoke('finish',{skip});
+    const finish=(skip,showFeatures=false)=>invoke('finish',{skip,showFeatures});
     if(step===1){note('Первичная настройка займёт пару минут.');actions.append(button('Не сейчас',()=>finish(true)),button('Начать',()=>go(2),'primary'));}
     if(step===2)renderImportStep(controls,actions);
     if(step===4){controls.className='privacy';
@@ -72,6 +72,7 @@
     }
     if(step===6){summary();note('Если хочешь, можно сразу сделать Aruni браузером по умолчанию.');controls.lastChild.classList.add('divider');
       actions.append(button('Сделать браузером по умолчанию',async()=>{const result=await invoke('default');if(!result.ok)throw Error('Не удалось открыть стандартные приложения Windows');$('message').textContent=result.message;}),button('Открыть Aruni',()=>finish(false),'primary'));
+      controls.append(button('Посмотреть возможности Aruni',()=>finish(false,true),'link'));
     }
     disable();
     if(focused)for(const n of document.querySelectorAll('input'))if(n.getAttribute('aria-label')===focused)n.focus();

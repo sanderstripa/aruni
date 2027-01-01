@@ -299,6 +299,7 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
       const nav=button('',()=>openSection(s.id),'nav-item');nav.dataset.section=s.id;nav.append(icon(s.id),el('span',t(s.ru,s.en)));nav.dataset.tooltip=t(s.ru,s.en);nav.setAttribute('aria-label',nav.dataset.tooltip);nav.classList.toggle('active',section===s.id);if(section===s.id)nav.setAttribute('aria-current','page');$('sectionNav').append(nav);
       for(const g of s.groups)for(const r of g.rows)index.push({section:s.id,key:r.store+'-'+r.key,title:t(r.ru,r.en),path:t(s.ru,s.en)+' → '+t(g.ru,g.en),hay:[s.ru,s.en,g.ru,g.en,r.ru,r.en,r.hint,r.enHint,r.key,r.tags,...r.options.flatMap(o=>[o.ru,o.en])].join(' ').toLowerCase().replaceAll('ё','е')});
     }
+    for(const f of window.aruniFeatureGallery.entries)index.push({section:'features',key:'features-'+f.id,title:t(f.ru,f.en),path:t('Возможности Aruni','Aruni features')+' → '+t(f.group,f.enGroup),hay:[f.ru,f.en,f.desc,f.enDesc,f.detail,f.enDetail,f.group,f.enGroup].join(' ').toLowerCase().replaceAll('ё','е')});
     renderSection();showSearch();status();resizePanel();
   }
   let interfacePreview;
@@ -432,7 +433,7 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
     await requestClose();
   }
   function renderHistoryCleanup(content){
-    const card=el('article',undefined,'card settings-history');
+    const card=el('article',undefined,'card settings-history');card.id='control-features-cleanup';card.tabIndex=-1;
     card.append(el('h3',t('Автоматическая очистка','Automatic cleanup')));
     const form=el('div'), status=el('p');
     status.setAttribute('role','status');
@@ -543,43 +544,14 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
     content.append(card);
     if(!state.incognito)renderHistoryCleanup(content);
   }
-  function renderFeatures(content){
-    const features=t('ru','en')==='en' ? [
-    ['VPN and routing', 'Use VLESS with Xray or TSudoku 2.0. Add sites under VPN settings to connect to them directly.'],
-    ['Keyboard and toolbar', 'Press Ctrl+H for history and Ctrl+Shift+Delete to clear browsing data. Right-click a free part of the toolbar for browser commands and drag it to move the window.'],
-    ['Cookies and site data', 'Aruni rejects optional cookies on supported banners. Manage this preference and site exceptions in Privacy and security.'],
-    ['QR codes', 'Create QR codes from pages, links and selections or scan an image from its context menu. Copy or save generated codes as PNG.'],
-    ['Automatic cleanup', 'Choose what to clear on a schedule or when the browser closes. Keep data from specific domains or start cleanup manually in History settings.'],
-    ['Text recognition', 'Recognize Russian and English text locally from an image or a selected region of the visible page. Edit or copy the result.'],
-    ['Image preview', 'Hover over a picture and hold Alt to enlarge it. Release Alt to close the preview.'],
-    ['Reading and translation', 'Open Reading mode for a simplified article view or translate supported languages on your device.'],
-  ] : [
-    ['VPN и маршрутизация', 'Подключайтесь через VLESS с Xray или через TSudoku 2.0. В настройках VPN можно указать сайты, которые будут открываться напрямую.'],
-    ['Горячие клавиши и панель', 'Ctrl+H открывает историю, Ctrl+Shift+Delete открывает очистку данных. Нажмите правой кнопкой на свободной части панели для доступа к командам или перетащите её, чтобы переместить окно.'],
-    ['Cookies и данные сайтов', 'Aruni отклоняет необязательные cookies в поддерживаемых баннерах. Управление и исключения для сайтов доступны в разделе «Конфиденциальность и защита».'],
-    ['QR-коды', 'Создавайте QR-коды из страниц, ссылок и выделенного текста или распознавайте коды через меню изображения. Готовый код можно скопировать или сохранить в PNG.'],
-    ['Автоматическая очистка', 'В разделе «История» выберите данные для очистки по расписанию или при закрытии браузера. Там же можно указать исключения и запустить очистку вручную.'],
-    ['Распознавание текста', 'Aruni распознаёт русский и английский текст на изображениях и в выбранной области видимой страницы. Результат можно отредактировать и скопировать.'],
-    ['Предпросмотр изображений', 'Наведите курсор на изображение и удерживайте Alt для увеличения. Отпустите Alt, чтобы закрыть предпросмотр.'],
-    ['Чтение и перевод', 'Откройте режим чтения для упрощённого просмотра статьи или переведите текст на устройстве для поддерживаемых языков.'],
-  ];
-    const card=el('article',undefined,'card');
-    for(const [title,description] of features){
-      const line=el('div',undefined,'row');
-      const text=el('span');
-      text.append(el('b',title),el('small',description));
-      line.append(text);
-      card.append(line);
-    }
-    content.append(card);
-  }
+  function renderFeatures(content){window.aruniFeatureGallery.render(content,{t,openSection,report,settings:{adblock:current.rules?.blocking?.enabled},openOverview:async()=>{await queue;await window.browserShell.setOverview(true);await requestClose();}});}
   function renderSection(){interfacePreview=null;const content=$('sectionContent');content.replaceChildren();const s=sections.find(x=>x.id===section);if(!s)return;const h=el('header',undefined,'section-heading');const words=el('div');words.append(el('p',t(s.hint,s.enHint)));h.append(icon(s.id),words);if(section==='about'){
       const logo=el('img');logo.src='aruni-icon-new.png';logo.width=76;logo.height=76;logo.alt='';
       h.classList.add('about-hero');
       h.replaceChildren(logo,el('h2','Aruni'));
       if(state.update?.aruni)h.append(el('p',state.update.aruni+' Developer Preview'));
     }
-    content.append(h);
+    if(section!=='features')content.append(h);
     if(section==='history')renderHistory(content);
     if(section==='features')renderFeatures(content);
     for(const g of s.groups){if(g.rows.some(r=>r.key==='checkUpdates')){

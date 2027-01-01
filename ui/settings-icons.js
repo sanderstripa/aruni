@@ -2,6 +2,12 @@
   'use strict';
   // 24-unit grid; 1.5-unit rounded stroke; monochrome currentColor.
   const paths={
+    cookie:'<circle cx="12" cy="12" r="9"/><path d="M8 8h.1M15 7h.1M12 12h.1M7 15h.1M16 16h.1"/>',
+    qr:'<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-4M14 20h.1"/>',
+    scan:'<path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5M7 9h10M7 12h7M7 15h10"/>',
+    image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="2"/><path d="m3 17 6-5 4 4 3-3 5 5"/>',
+    overview:'<rect x="7" y="7" width="14" height="14" rx="2"/><path d="M3 17V5a2 2 0 0 1 2-2h12"/>',
+    keyboard:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 13h.1M10 13h.1M14 13h.1M18 13h.1M8 16h8"/>',
     history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     folder:'<path d="M2 6h8l2 2h10v12H2z"/>',
     weather:'<path d="M6 17a4 4 0 1 1 1-8 6 6 0 0 1 11 2 3 3 0 0 1 0 6z"/>',

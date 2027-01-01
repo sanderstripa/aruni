@@ -248,3 +248,27 @@ dialog.imp2 .imp2-pw small .imp2-chip{display:flex;width:max-content;margin:4px 
 @media(max-width:600px){.settings-history fieldset{grid-template-columns:1fr}}
 
 .vpn-profile-tools{display:flex;gap:8px;align-items:center}.vpn-profile-tools input{min-width:0}.vpn-profile-tools button{flex:none}
+
+/* About Aruni: compact adaptive component inventory. */
+.about-hero{margin:4px 0 18px}
+.row.about-updates{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 14px;padding:12px 14px;margin:0 0 22px;border:1px solid var(--line);border-radius:9px}
+.about-update-copy{min-width:0;display:grid;gap:4px}
+.about-update-status{font:var(--type-settingsValue);overflow-wrap:anywhere}
+.about-updates[data-current=true] .about-update-status::before{content:'✓';color:#21864a;margin-right:8px}
+.about-update-time:empty{display:none}
+.about-updates progress{grid-column:1/-1;width:100%}
+.row.about-versions{padding:4px 0}
+.about-version-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;margin:0}
+.about-version-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;border-bottom:1px solid var(--line)}
+.about-version-row dt{min-width:0;overflow-wrap:anywhere}
+.about-version-row dd{margin:0;text-align:right;font:var(--type-settingsValue);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.about-project{margin-bottom:10px}
+.about-link{display:block;color:var(--accent);text-decoration:none;padding:9px 0;overflow-wrap:anywhere}
+.about-link:hover{text-decoration:underline}
+.about-footer{display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--muted);padding:10px 0}
+.about-footer strong{font:var(--type-settingsValue)}
+.about-license-link{border:0;background:transparent;color:var(--muted);font:var(--type-settingsCaption);padding:4px 8px;min-height:26px}
+@media(max-width:700px){.about-version-list{grid-template-columns:1fr}}
+@media(max-width:480px){.row.about-updates{grid-template-columns:1fr}}
+
+.about-vpn-link{align-self:flex-start;border:0;background:transparent;color:var(--accent);padding:4px 0;min-height:28px}

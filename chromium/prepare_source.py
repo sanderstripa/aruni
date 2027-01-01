@@ -20,6 +20,43 @@ def replace_once(text, before, after):
     return text.replace(before, after, 1)
 
 
+def component_versions():
+    """Generate component versions from the actual source pins at build time."""
+    def read(path):
+        return (ROOT / path).read_text(encoding="utf-8-sig")
+
+    def get(pattern, source):
+        match = re.search(pattern, source, re.MULTILINE)
+        if not match:
+            raise ValueError(f"Missing component version: {pattern}")
+        return match.group(1)
+
+    cargo = read("adblock/Cargo.toml")
+    notices = read("ui/third_party/notices/THIRD-PARTY.md")
+    speech = read("ui/speech/README.md")
+    translation = read("scripts/build-translation-runtime.py")
+    vot = json.loads(read("ui/third_party/vot/UPSTREAM.json"))
+    installer = json.loads(read("installer-core.json"))
+    return [
+        ["Aruni Adblock", get(r'^version\s*=\s*"([^"]+)"', cargo)],
+        ["Adblock Engine", get(r'adblock\s*=\s*\{\s*version\s*=\s*"=([^"]+)"', cargo)],
+        ["Whisper.cpp", get(r'Whisper\.cpp v([\d.]+)', speech)],
+        ["Whisper Tiny", get(r'whisper\.cpp revision ([0-9a-f]{7})', speech)],
+        ["Bergamot Translator", get(r'bergamot-translator-([\d.]+)\.tgz', translation)],
+        ["Bergamot WASM", get(r'Embedded binary identifies itself as v([^\s;]+)', notices)],
+        ["tinyld", get(r'tinyld-([\d.]+)\.tgz', translation)],
+        ["qrcode-generator", get(r'QR generation: qrcode-generator ([\d.]+)', notices)],
+        ["ZXing-WASM", get(r'\| zxing-wasm-([\d.]+)\.tgz', notices)],
+        ["Tesseract.js", get(r'\| tesseract\.js-([\d.]+)\.tgz', notices)],
+        ["Tesseract.js Core", get(r'\| tesseract\.js-core-([\d.]+)\.tgz', notices)],
+        ["Tesseract data (EN)", get(r'\| tesseract\.js-data-eng-([\d.]+)\.tgz', notices)],
+        ["Tesseract data (RU)", get(r'\| tesseract\.js-data-rus-([\d.]+)\.tgz', notices)],
+        ["Voice Over Translation", vot["tag"]],
+        ["Readability", "SHA-256 " + digest((ROOT / "ui/third_party/Readability.js").read_bytes())[:12]],
+        ["Connect Installer Core", installer["commit"][:12]],
+    ]
+
+
 def plan(source):
     expected = json.loads((HERE / "upstream-files.json").read_text(encoding="utf-8"))
     previous = {}
@@ -72,6 +109,8 @@ def plan(source):
         "script-src 'self' chrome://resources 'wasm-unsafe-eval'")
     assets["index.html"] = index.encode()
     settings = assets["settings.js"].decode()
+    settings = replace_once(settings, "const bundledComponentVersions = [];",
+        "const bundledComponentVersions = " + json.dumps(component_versions(), ensure_ascii=True) + ";")
     settings = replace_once(settings, "{id:'updates',ru:'Обновления',en:'Updates'",
         "{id:'updates',ru:'О Aruni',en:'About Aruni'")
     settings = replace_once(settings, "tags:'chromium версия version'", "tags:'chromium версия version'")

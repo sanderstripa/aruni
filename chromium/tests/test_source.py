@@ -25,6 +25,16 @@ class SourceSafety(unittest.TestCase):
             after = {str(p): p.read_bytes() for p in root.rglob("*") if p.is_file()}
             self.assertEqual(before, after)
 
+    def test_about_component_versions_from_pins(self):
+        rows = dict(module.component_versions())
+        self.assertEqual(len(rows), len(module.component_versions()))
+        self.assertTrue(all(rows.values()))
+        self.assertIn("Adblock Engine", rows)
+        self.assertIn("Bergamot WASM", rows)
+        self.assertIn("Voice Over Translation", rows)
+        self.assertNotIn("Xray Core", rows)  # read actual installed version at runtime
+        self.assertNotIn("TSudoku", rows)
+
     def test_ambiguous_anchor_refused(self):
         with self.assertRaises(ValueError):
             module.replace_once("anchor anchor", "anchor", "replacement")

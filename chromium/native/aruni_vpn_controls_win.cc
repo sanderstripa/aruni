@@ -308,6 +308,12 @@ bool HandleVpnRequest(Profile* profile,
   if (action == "vpn.send") {
     const auto* options = payload.GetIfDict();
     const auto* operation = options ? options->FindString("action") : nullptr;
+    if (operation && *operation == "import_connect" && !profile->IsOffTheRecord()) {
+      base::DictValue request;
+      request.Set("action", *operation);
+      Session().host.AsyncCall(&VpnHost::Exchange).WithArgs(std::move(request)).Then(std::move(reply));
+      return true;
+    }
     if (!operation || (*operation != "status" && *operation != "disconnect" && *operation != "connect")) {
       std::move(reply).Run(Failure("Unsupported VPN operation"));
       return true;

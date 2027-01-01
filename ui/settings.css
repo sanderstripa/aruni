@@ -246,3 +246,5 @@ dialog.imp2 .imp2-pw small .imp2-chip{display:flex;width:max-content;margin:4px 
 .settings-history .row:has(textarea) {display:grid;grid-template-columns:1fr;gap:6px;padding-block:8px}
 .settings-history textarea {min-height:48px;height:53px}
 @media(max-width:600px){.settings-history fieldset{grid-template-columns:1fr}}
+
+.vpn-profile-tools{display:flex;gap:8px;align-items:center}.vpn-profile-tools input{min-width:0}.vpn-profile-tools button{flex:none}

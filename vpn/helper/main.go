@@ -27,6 +27,7 @@ func connect(r object)(object,error){
  disconnect();return nil,errors.New("VPN SOCKS listener did not start")
 }
 func handle(r object)(object,error){switch str(r,"action"){
+ case "import_connect":return importConnectProfile()
  case "status":return object{"ok":true,"connected":connected(),"activeProfileId":activeID,"port":proxyPort},nil
  case "disconnect":disconnect();return object{"ok":true,"connected":false},nil
  case "save_profile":if _,_,e:=engineConfig(str(r,"url"),proxyPort);e!=nil{return nil,e};id:=str(r,"id");if id==""{sum:=sha256.Sum256([]byte(str(r,"url")));id=hex.EncodeToString(sum[:8])};profiles[id]=str(r,"url");return object{"ok":true,"id":id,"profileId":id},nil

@@ -9,7 +9,7 @@
   add.id='vpn-profile-save';search.id='vpn-profile-search';search.type='search';search.placeholder=t('Поиск по названию, протоколу или серверу','Search name, protocol or server');search.setAttribute('aria-label',search.placeholder);search.oninput=()=>{filter=search.value.toLocaleLowerCase();limit=50;drawList()};
   name.id='vpn-profile-name';name.maxLength=160;name.placeholder=t('Название подключения (необязательно)','Connection name (optional)');name.setAttribute('aria-label',t('Название подключения','Connection name'));
   key.id='vpn-profile-key';key.rows=3;key.spellcheck=false;key.autocomplete='off';key.placeholder='vless://…\ntsudoku://…';key.setAttribute('aria-label',t('Ключ подключения VPN','VPN connection key'));key.oninput=()=>{try{const p=window.aruniParseVpnKey(key.value.split(/\r?\n/).find(x=>x.trim())||'');preview.textContent=p.protocol.toUpperCase()+' · '+p.address;}catch{preview.textContent=''}};
-  editor.onsubmit=e=>{e.preventDefault();save().catch(ui.report)};cancel.hidden=true;actions.append(add,cancel);editor.append(el('h4',t('Добавить подключение','Add connection')),name,key,preview,actions);tools.append(search);connect.type='checkbox';connect.setAttribute('aria-label','VPN');
+  editor.onsubmit=e=>{e.preventDefault();save().catch(ui.report)};cancel.hidden=true;actions.append(add,cancel);editor.append(el('h4',t('Добавить подключение','Add connection')),name,key,preview,actions);const importConnect=button(t('Импорт из CONNECT','Import from CONNECT'),()=>importConnectProfile().catch(ui.report));tools.append(search,importConnect);connect.type='checkbox';connect.setAttribute('aria-label','VPN');
   connect.onchange=()=>toggle().catch(ui.report);
   const bar=el('div',undefined,'row'),info=el('span'),expand=el('details');
   info.append(status,summary);bar.append(window.aruniSettingsIcons.create('vpn'),info,connect);
@@ -30,6 +30,22 @@
   function draw(){const selected=rows().find(r=>r.id===config().defaultProfileId);summary.textContent=selected?.name||t('Подключение не выбрано','No connection selected');drawList();update(connection);}
   function reset(){expand.open=false;editing='';name.value='';key.value='';preview.textContent='';cancel.hidden=true;add.textContent=t('Добавить ключ','Add key');}
   async function save(){const links=key.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(!links.length)throw Error(t('Вставьте VLESS- или TSudoku-ключ.','Paste a VLESS or TSudoku key.'));if(editing&&links.length!==1)throw Error(t('Для изменения подключения нужен один ключ.','Editing requires one key.'));const parsed=links.map(x=>window.aruniParseVpnKey(x));await commit(()=>{const c=config();c.profiles=[...rows()];for(const p of parsed){const same=c.profiles.find(r=>r.link===p.link&&r.id!==editing);if(same){if(editing)throw Error(t('Такой ключ уже сохранён.','This key is already saved.'));continue;}const prior=editing?c.profiles.find(r=>r.id===editing):null;const row={...p,id:prior?.id||crypto.randomUUID(),name:name.value.trim()||(p.region&&p.region!=='Не указан'?p.region:p.address)};if(prior)c.profiles=c.profiles.map(r=>r.id===editing?row:r);else c.profiles.push(row);}select(c.defaultProfileId||c.profiles[0]?.id);});reset();message.textContent=t('Сохранено. Выбранный ключ используется при следующем подключении.','Saved. The selected key is used on the next connection.');}
+  async function importConnectProfile(){
+    importConnect.disabled=true;
+    try{
+      const result=await window.vpn.send('import_connect');
+      if(!result.ok)throw Error(result.error);
+      const profile=window.aruniParseVpnKey(result.link);
+      await commit(()=>{
+        const existing=rows().find(row=>row.link===profile.link);
+        const id=existing?.id||crypto.randomUUID();
+        if(!existing)config().profiles=[...rows(),{...profile,id,name:'CONNECT'}];
+        select(id);
+      });
+      reset();
+      message.textContent=t('Профиль CONNECT выбран. Включите VPN для подключения.','CONNECT profile selected. Turn VPN on to connect.');
+    }finally{disable();}
+  }
   function update(value){connection=value||{state:'disconnected'};status.textContent=connection.error||(['connecting','disconnecting','reconnecting'].includes(connection.state)?t('Переключение VPN…','Switching VPN…'):connection.state==='connected'?t('Подключён','Connected'):t('Отключён','Disconnected'));connect.checked=connection.state==='connected';connect.title=connection.state==='connected'?t('Отключить VPN','Disconnect VPN'):t('Подключить VPN','Connect VPN');disable();}
   async function toggle(){if(busy)return;const disconnect=connection.state==='connected';update({state:disconnect?'disconnecting':'connecting'});try{const result=await window.vpn.send(disconnect?'disconnect':'connect');if(result.ok===false)throw Error(result.error);update(result);}catch(error){update({state:'error',error:error.message});throw error;}}
   stop=window.vpn.onState(value=>{if(!host.isConnected){stop();return;}update(value)});window.vpn.send('status').then(value=>{if(host.isConnected&&ui.current)update(value)}).catch(ui.report);draw();

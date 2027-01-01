@@ -121,6 +121,7 @@
     find: (value, forward = true) => invoke("browser.find", {text:value, forward}),
     suggestions: value => invoke("browser.suggestions", value),
     getDownloads: () => invoke("browser.downloads.get"),
+    downloadAction: (id, operation) => invoke("browser.downloads.action", {id, operation}),
     setOverview: async value => {
       const epoch=++overviewEpoch;
       if(value)window.aruniNavigation?.cancelOverviewClose?.();

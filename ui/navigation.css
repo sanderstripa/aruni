@@ -82,7 +82,6 @@ body .downloads-panel {
   background: var(--solid);
   transition: none;
 }
-.downloads-panel #closeDownloads,
 .download-actions button {
   display: grid;
   place-items: center;
@@ -91,13 +90,11 @@ body .downloads-panel {
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 50%;
   background: transparent;
 }
-.downloads-panel #closeDownloads:hover,
 .download-actions button:hover { background: var(--soft); }
-.downloads-panel #closeDownloads svg,
-.download-actions svg {
+.download-actions svg,.download-icon svg,.download-empty svg {
   width: 16px;
   height: 16px;
   fill: none;
@@ -111,6 +108,22 @@ body .downloads-panel {
   column-gap: 8px;
   min-height: 48px;
 }
-.downloads-panel .download-row > b { color: var(--muted); background: var(--soft); }
+
 .download-actions { display: flex; gap: 1px; }
 .download-actions button { cursor: pointer; }
+
+.bookmark-action-menu .nav-action,.bookmark-context .nav-action{font:var(--type-menu);min-height:30px;padding:6px 10px}
+.bookmark-action-menu,.bookmark-context{padding:5px;border-radius:10px}
+
+.downloads-panel .panel-heading{min-height:44px;padding:8px 12px;border-bottom:1px solid var(--line);font:var(--type-compactControl)}
+.downloads-panel .panel-heading strong{font:var(--type-compactControl)}
+.downloads-panel #downloadsList{padding:4px 8px;overflow:auto;min-height:0}
+.downloads-panel .download-row{padding:6px;border-bottom:1px solid var(--line);border-radius:0}
+.download-copy{display:grid;min-width:0;gap:3px}
+.download-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--type-compactControl)}
+.download-copy small{color:var(--muted);font:var(--type-caption)}
+.download-copy progress{width:100%;height:4px;accent-color:var(--blue)}
+.download-icon{width:28px;height:28px;display:grid;place-items:center;border-radius:7px;background:var(--soft);color:var(--muted)}
+.download-empty{display:grid;justify-items:center;gap:8px;padding:30px 12px;color:var(--muted);font:var(--type-compact)}
+.download-empty svg{width:22px;height:22px}
+#downloadsMessage{margin:8px 12px;color:var(--muted);font:var(--type-caption)}

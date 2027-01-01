@@ -12,6 +12,7 @@
   function bounds(){const kind=$('filter').value;return {begin:kind==='today'?midnight():kind==='yesterday'?midnight(-1):kind==='week'?Date.now()-7*864e5:0,end:kind==='yesterday'?midnight():kind==='older'?Date.now()-7*864e5:864e13};}
   function text(id,ru,en){$(id).textContent=t(ru,en);}
   function apply(next,initial=false){state=next;document.documentElement.dataset.theme=next.resolvedTheme;document.documentElement.lang=locale();document.title=t('История','History');
+    $('closeClear').setAttribute('aria-label',t('Закрыть','Close'));
     text('heading','История','History');text('clearData','Очистить данные браузера…','Clear browsing data…');text('more','Показать ещё','Show more');
     $('profileLabel').textContent=state.incognito?t('ИНКОГНИТО','INCOGNITO'):'ARUNI · '+(state.profileName||t('Текущий профиль','Current profile'));
     $('search').placeholder=t('Поиск по названию, адресу или домену','Search titles, URLs or domains');$('search').setAttribute('aria-label',$('search').placeholder);
@@ -48,7 +49,7 @@
   function openClear(){if(state.incognito||busy)return;$('clearMessage').textContent='';$('allTimeAck').checked=false;controls();if(!$('clearDialog').open)$('clearDialog').showModal();}
   window.aruniHistoryClear=openClear;$('clearData').onclick=openClear;
   for(const id of ['historyChoice','sitesChoice','cacheChoice','allTimeAck'])$(id).onchange=controls;
-  $('cancelClear').onclick=()=>{if(!busy)$('clearDialog').close();};$('clearDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+  $('closeClear').onclick=$('cancelClear').onclick=()=>{if(!busy)$('clearDialog').close();};$('clearDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('clearDialog').open){e.preventDefault();if(!busy)$('clearDialog').close();}});
   $('clearDialog').addEventListener('close',()=>$('clearData').focus());
   $('clearForm').onsubmit=async e=>{e.preventDefault();if($('confirmClear').disabled)return;busy=true;controls();$('cancelClear').disabled=true;for(const id of ['historyChoice','sitesChoice','cacheChoice','range','allTimeAck'])$(id).disabled=true;

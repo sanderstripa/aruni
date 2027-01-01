@@ -333,7 +333,7 @@
   const closeFind = () => { findBox.hidden = true; api.find(''); updateSurface(); };
   const previous = button('↑', () => api.find(findInput.value, false)), next = button('↓', () => api.find(findInput.value));
   previous.setAttribute('aria-label', 'Предыдущее совпадение'); next.setAttribute('aria-label', 'Следующее совпадение');
-  const dismiss = button('×', closeFind); dismiss.setAttribute('aria-label', 'Закрыть поиск');
+  const dismiss = button('×', closeFind); dismiss.classList.add('aruni-close'); dismiss.setAttribute('aria-label', 'Закрыть поиск');
   findBox.append(findInput, previous, next, dismiss); document.body.append(findBox);
   findInput.oninput = () => api.find(findInput.value); findInput.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); api.find(findInput.value, !e.shiftKey); } };
   api.onRequestFind(async () => { await expandSurface(); findBox.hidden = false; close(); position(); findInput.focus(); findInput.select(); });

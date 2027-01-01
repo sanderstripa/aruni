@@ -1,11 +1,15 @@
 const $=(s)=>document.querySelector(s),$$=(s)=>[...document.querySelectorAll(s)],tabStrip=$("#tabStrip"),classicPinnedTabs=$("#classicPinnedTabs"),compactToolbar=$(".compact-toolbar"),compactTabsAnchor=$("#compactTabsAnchor"),sidebar=$("#sidebar"),sidebarButton=$("#sidebarButton"),backButton=$("#backButton"),favoritesPanel=$("#favoritesPanel"),downloadsButton=$("#downloadsButton"),downloadsPanel=$("#downloadsPanel"),downloadsBadge=$("#downloadsBadge"),sidebarButtons=[sidebarButton,$("#compactSidebarButton")],backButtons=[backButton,$("#compactBackButton")],favoritesButtons=[$("#favoritesButton")],downloadsButtons=[downloadsButton,$("#compactDownloadsButton")],downloadsBadges=[downloadsBadge,$("#compactDownloadsBadge")],vpnButtons=[$("#vpnButton"),$("#compactVpnButton")].filter(Boolean),settingsButtons=[];
 let state={tabs:[],page:null,settings:{layout:"compact",theme:"system",language:"ru",mattePanel:true,addressOpenMode:"current",addressPosition:"center",extensionsPosition:"left",vpnToolbarVisible:false,showHome:false,downloadsMode:"dynamic"}},rightPanel="",editing=false,token=0,lastDownloads=[],downloadHideTimer=0,vpnState="disconnected",vpnBusy=false;
+const downloadLabels={
+  ru:{closeDownloads:"Закрыть загрузки",pauseDownload:"Приостановить",resumeDownload:"Продолжить",cancelDownload:"Отменить",showDownload:"Показать в папке",pausedDownload:"Приостановлено",reviewDownload:"Требуется проверка",activeDownload:"Загрузка",downloadActionError:"Действие недоступно. Проверьте состояние загрузки."},
+  en:{closeDownloads:"Close downloads",pauseDownload:"Pause",resumeDownload:"Resume",cancelDownload:"Cancel",showDownload:"Show in folder",pausedDownload:"Paused",reviewDownload:"Review required",activeDownload:"Downloading",downloadActionError:"Action unavailable. Check the download status."}
+};
 const I={
 ru:{tabs:"Вкладки",back:"Назад",favorites:"Избранное",downloads:"Загрузки",share:"Поделиться",newTab:"Новая вкладка",settings:"Настройки",minimize:"Свернуть",maximize:"Развернуть",restore:"Восстановить",close:"Закрыть",reload:"Обновить",stop:"Остановить",addressPlaceholder:"Поиск или адрес",savedPages:"Сохранённые страницы",recentDownloads:"Текущие и недавние",appearance:"Оформление",classic:"Классический",classicHint:"Адрес сверху, вкладки ниже",compact:"Основная",compactHint:"Основная компактная панель",theme:"Тема",system:"Системная",light:"Светлая",dark:"Тёмная",mattePanel:"Матовая панель",mattePanelHint:"Полупрозрачность с размытием фона",language:"Язык",search:"Поиск",defaultSearch:"Поисковая система",searchHint:"Используется для запросов из адресной строки",addressBehavior:"Переход из адресной строки",addressBehaviorHint:"Куда открывать введённый адрес",openCurrentTab:"В текущей вкладке",openNewIfOccupied:"В новой, если текущая занята",startup:"Стартовая страница",blankPage:"Пустая страница",customPage:"Свой адрес",askDownload:"Всегда спрашивать место сохранения",choose:"Выбрать…",vpnSettings:"Настройки VPN",vpnHint:"Профили, подключение и защита WebRTC",open:"Открыть",googleAccounts:"Учётные записи Google",googleHint:"Можно добавить несколько аккаунтов. Они работают в общей сессии браузера; синхронизация Chrome не включается.",addAccount:"Добавить аккаунт",manageAccounts:"Управление",passwords:"Пароли",passwordHint:"Пароли шифруются средствами Windows и хранятся рядом с данными браузера. Автозаполнение пока не выполняется.",site:"Сайт",login:"Логин",password:"Пароль",save:"Сохранить",opened:"открыто",emptyDownloads:"Загрузок пока нет",downloadHint:"Текущие и недавние файлы появятся здесь",done:"Готово",cancelled:"Отменено",error:"Ошибка",emptyFavorites:"Избранное пусто",favoriteHint:"Нажмите звезду, чтобы сохранить текущую страницу",find:"Найти на странице:",searchFor:"Искать",openTab:"Открытая вкладка",bookmark:"Избранное",history:"История",copyLogin:"Копировать логин",copyPassword:"Копировать пароль",remove:"Удалить",noPasswords:"Сохранённых паролей пока нет",fillPassword:"Заполните сайт, логин и пароль.",folderNone:"Папка не выбрана"},
 en:{tabs:"Tabs",back:"Back",favorites:"Favorites",downloads:"Downloads",share:"Share",newTab:"New Tab",settings:"Settings",minimize:"Minimize",maximize:"Maximize",restore:"Restore",close:"Close",reload:"Reload",stop:"Stop",addressPlaceholder:"Search or enter address",savedPages:"Saved pages",recentDownloads:"Current and recent",appearance:"Appearance",classic:"Classic",classicHint:"Address bar above tabs",compact:"Main",compactHint:"Main compact toolbar",theme:"Theme",system:"System",light:"Light",dark:"Dark",mattePanel:"Matte toolbar",mattePanelHint:"Translucency with background blur",language:"Language",search:"Search",defaultSearch:"Search engine",searchHint:"Used for address bar queries",addressBehavior:"Address bar navigation",addressBehaviorHint:"Where entered addresses should open",openCurrentTab:"In the current tab",openNewIfOccupied:"New tab if current is occupied",startup:"Start page",blankPage:"Blank page",customPage:"Custom address",askDownload:"Always ask where to save files",choose:"Choose…",vpnSettings:"VPN Settings",vpnHint:"Profiles, connection and WebRTC protection",open:"Open",googleAccounts:"Google Accounts",googleHint:"You can add multiple accounts. They share this browser session; Chrome Sync is not enabled.",addAccount:"Add account",manageAccounts:"Manage",passwords:"Passwords",passwordHint:"Passwords are encrypted by Windows and stored with browser data. Autofill is not available yet.",site:"Website",login:"Username",password:"Password",save:"Save",opened:"open",emptyDownloads:"No downloads yet",downloadHint:"Current and recent files will appear here",done:"Done",cancelled:"Cancelled",error:"Error",emptyFavorites:"Favorites are empty",favoriteHint:"Use the star to save the current page",find:"Find on page:",searchFor:"Search for",openTab:"Open tab",bookmark:"Favorite",history:"History",copyLogin:"Copy username",copyPassword:"Copy password",remove:"Remove",noPasswords:"No saved passwords yet",fillPassword:"Enter a website, username and password.",folderNone:"Folder not selected"}};
 Object.assign(I.ru,{pageMenu:"Действия страницы",toolbar:"Верхняя панель",addressPosition:"Положение адресной строки",addressPositionHint:"По центру или слева",extensionsPosition:"Закреплённые расширения",extensionsPositionHint:"Относительно адресной строки",vpnOnToolbar:"VPN на панели",vpnOnToolbarHint:"Показывать закреплённую кнопку VPN",downloadsVisibility:"Иконка загрузок",downloadsVisibilityHint:"Автоскрытие или постоянное отображение",center:"По центру",left:"Слева",leftOfAddress:"Слева",rightOfAddress:"Справа",dynamic:"Динамически",always:"Всегда",vpnOn:"VPN включён",vpnOff:"VPN выключен",vpnBusy:"VPN переключается"});
 Object.assign(I.en,{pageMenu:"Page actions",toolbar:"Toolbar",addressPosition:"Address bar position",addressPositionHint:"Centered or left aligned",extensionsPosition:"Pinned extensions",extensionsPositionHint:"Relative to the address bar",vpnOnToolbar:"VPN in toolbar",vpnOnToolbarHint:"Show the pinned VPN button",downloadsVisibility:"Downloads icon",downloadsVisibilityHint:"Auto-hide or always visible",center:"Centered",left:"Left",leftOfAddress:"Left",rightOfAddress:"Right",dynamic:"Dynamic",always:"Always",vpnOn:"VPN on",vpnOff:"VPN off",vpnBusy:"VPN is switching"});
-const tr=(k)=>I[state.settings?.language||"ru"]?.[k]||k;
+const tr=(k)=>I[state.settings?.language||"ru"]?.[k]||downloadLabels[state.settings?.language==="en"?"en":"ru"][k]||k;
 function esc(v){const e=document.createElement("span");e.textContent=v??"";return e.innerHTML.replaceAll('"',"&quot;").replaceAll("'","&#39;");}
 function fav(x,c="favicon"){return x?.favicon?`<img class="${c}" src="${esc(x.favicon)}" alt="">`:"";}
 function fallbacks(root){root.querySelectorAll("img.favicon,img.sidebar-favicon,img.list-favicon").forEach((i)=>i.addEventListener("error",()=>i.remove(),{once:true}));}
@@ -399,12 +403,80 @@ window.addEventListener('resize',queueTabDropLayout);
 function renderSidebar(){const signature=JSON.stringify([state.settings?.language,state.tabs.map(x=>[x.id,x.title,x.label,x.favicon,x.active])]);if(signature===sidebarSignature)return;sidebarSignature=signature;const box=$("#sidebarTabs");$("#sidebarCount").textContent=`${state.tabs.length} ${tr("opened")}`;box.innerHTML=state.tabs.map((x)=>`<div class="sidebar-tab${x.active?" active":""}">${fav(x,"sidebar-favicon")}<button data-select="${x.id}"><strong>${esc(x.title||tr("newTab"))}</strong><small>${esc(x.label)}</small></button><button data-close="${x.id}">×</button></div>`).join("");fallbacks(box);box.querySelectorAll("[data-select]").forEach((b)=>b.onclick=()=>window.browserShell.switchTab(+b.dataset.select));box.querySelectorAll("[data-close]").forEach((b)=>b.onclick=()=>window.browserShell.closeTab(+b.dataset.close));}
 let pendingState=null,stateFrame=0;
 function renderState(v){pendingState=v||pendingState||state;if(stateFrame)return;stateFrame=requestAnimationFrame(()=>{stateFrame=0;applyState(pendingState);pendingState=null;});}
-function applyState(v){state=v||state;appearance();renderTabs();backButtons.forEach((button)=>button.disabled=!state.page?.canGoBack);sidebar.classList.toggle("visible",!!state.sidebarVisible&&!state.bookmarksSidebarVisible);if((!state.sidebarVisible||state.bookmarksSidebarVisible)&&sidebar.contains(document.activeElement))sidebarButtons.find(b=>b.getClientRects().length)?.focus();sidebar.inert=!state.sidebarVisible||!!state.bookmarksSidebarVisible;sidebarButtons.forEach((button)=>button.classList.toggle("active",!!state.sidebarVisible&&!state.bookmarksSidebarVisible));[$("#windowMaximize"),$("#compactWindowMaximize")].forEach((m)=>{const mk=(state.maximized?"1":"0")+state.settings?.language;if(m.dataset.aruniMax===mk)return;m.dataset.aruniMax=mk;m.title=state.maximized?tr("restore"):tr("maximize");m.innerHTML=state.maximized?'<svg viewBox="0 0 24 24"><rect x="8.25" y="5.25" width="10.5" height="10.5"/><path d="M15.75 15.75v3h-10.5v-10.5h3"/></svg>':'<svg viewBox="0 0 24 24"><rect x="5.25" y="5.25" width="13.5" height="13.5"/></svg>';});document.title=state.page?.title?`${state.page.title} — Aruni`:"Aruni";renderSidebar();}
+function applyState(v){const language=state.settings?.language;state=v||state;appearance();if(rightPanel==="downloads"&&language!==state.settings?.language)drawDownloadRows(lastDownloads);renderTabs();backButtons.forEach((button)=>button.disabled=!state.page?.canGoBack);sidebar.classList.toggle("visible",!!state.sidebarVisible&&!state.bookmarksSidebarVisible);if((!state.sidebarVisible||state.bookmarksSidebarVisible)&&sidebar.contains(document.activeElement))sidebarButtons.find(b=>b.getClientRects().length)?.focus();sidebar.inert=!state.sidebarVisible||!!state.bookmarksSidebarVisible;sidebarButtons.forEach((button)=>button.classList.toggle("active",!!state.sidebarVisible&&!state.bookmarksSidebarVisible));[$("#windowMaximize"),$("#compactWindowMaximize")].forEach((m)=>{const mk=(state.maximized?"1":"0")+state.settings?.language;if(m.dataset.aruniMax===mk)return;m.dataset.aruniMax=mk;m.title=state.maximized?tr("restore"):tr("maximize");m.innerHTML=state.maximized?'<svg viewBox="0 0 24 24"><rect x="8.25" y="5.25" width="10.5" height="10.5"/><path d="M15.75 15.75v3h-10.5v-10.5h3"/></svg>':'<svg viewBox="0 0 24 24"><rect x="5.25" y="5.25" width="13.5" height="13.5"/></svg>';});document.title=state.page?.title?`${state.page.title} — Aruni`:"Aruni";renderSidebar();}
 function closePanel(){rightPanel="";[favoritesPanel,downloadsPanel].forEach((x)=>x.classList.remove("open"));[...favoritesButtons,...downloadsButtons,...vpnButtons,...settingsButtons].forEach((x)=>x.classList.remove("active"));window.browserShell.setRightPanel(0);}
 function openPanel(type){if(type==="settings")return window.browserShell.openSettingsWindow();if(rightPanel===type)return closePanel();closePanel();rightPanel=type;const map={favorites:[favoritesPanel,favoritesButtons,330],downloads:[downloadsPanel,downloadsButtons,350]},[panel,buttons,width]=map[type];panel.classList.add("open");buttons.forEach((button)=>button.classList.add("active"));window.browserShell.setRightPanel(width);}
 function bytes(n){n=+n||0;return n<1024?`${n} B`:n<1048576?`${Math.round(n/1024)} KB`:`${(n/1048576).toFixed(1)} MB`;}
 function syncDownloadVisibility(){const active=lastDownloads.some((x)=>x.state==="progressing"),always=state.settings?.downloadsMode==="always";downloadsButtons.forEach((button)=>{button.classList.toggle("auto-hidden",!always&&!active&&!button.dataset.recent);button.classList.toggle("is-downloading",active);});}
-function renderDownloads(items){items=items||[];const hadActive=lastDownloads.some((x)=>x.state==="progressing"),activeItems=items.filter((x)=>x.state==="progressing"),n=activeItems.length;lastDownloads=items;downloadsBadges.forEach((badge)=>{badge.textContent=n?String(n):"";badge.classList.toggle("visible",n>0);});if(n){clearTimeout(downloadHideTimer);downloadsButtons.forEach((button)=>{button.dataset.recent="true";});}else if(hadActive){clearTimeout(downloadHideTimer);downloadsButtons.forEach((button)=>{button.dataset.recent="true";});downloadHideTimer=setTimeout(()=>{downloadsButtons.forEach((button)=>delete button.dataset.recent);syncDownloadVisibility();},30000);}syncDownloadVisibility();const box=$("#downloadsList");if(!items.length){box.innerHTML=`<div class="empty"><b>↓</b><strong>${tr("emptyDownloads")}</strong><small>${tr("downloadHint")}</small></div>`;return;}box.innerHTML=items.map((x)=>`<div class="download-row"><b>↓</b><span><strong>${esc(x.filename)}</strong><small>${x.state==="completed"?tr("done"):x.state==="cancelled"?tr("cancelled"):x.state==="interrupted"?tr("error"):`${bytes(x.receivedBytes)} / ${bytes(x.totalBytes)}`}</small></span></div>`).join("");}
+function renderDownloads(items){items=items||[];const hadActive=lastDownloads.some((x)=>x.state==="progressing"),activeItems=items.filter((x)=>x.state==="progressing"),n=activeItems.length;lastDownloads=items;downloadsBadges.forEach((badge)=>{badge.textContent=n?String(n):"";badge.classList.toggle("visible",n>0);});if(n){clearTimeout(downloadHideTimer);downloadsButtons.forEach((button)=>{button.dataset.recent="true";});}else if(hadActive){clearTimeout(downloadHideTimer);downloadsButtons.forEach((button)=>{button.dataset.recent="true";});downloadHideTimer=setTimeout(()=>{downloadsButtons.forEach((button)=>delete button.dataset.recent);syncDownloadVisibility();},30000);}syncDownloadVisibility();drawDownloadRows(items);}
+const downloadGlyphs={
+  file:"M7 3h7l4 4v14H7zM14 3v5h5M10 13h5m-5 4h5",
+  empty:"M12 3v11m-4-4 4 4 4-4M5 16v4h14v-4",
+  open:"M13 5h6v6m0-6-8 8m5 1v5H5V8h5",
+  show:"M3 7h7l2 2h9v10H3z",
+  pause:"M9 5v14m6-14v14",
+  resume:"m8 5 11 7-11 7z",
+  cancel:"m7 7 10 10M17 7 7 17"
+};
+function downloadIcon(name){
+  const ns="http://www.w3.org/2000/svg";
+  const svg=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");
+  svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");
+  path.setAttribute("d",downloadGlyphs[name]);svg.append(path);return svg;
+}
+function downloadText(tag,text){
+  const element=document.createElement(tag);element.textContent=text;return element;
+}
+function drawDownloadRows(items){
+  const box=$("#downloadsList"),message=$("#downloadsMessage");
+  const focus=document.activeElement?.dataset.downloadAction;
+  const fragment=document.createDocumentFragment();
+  if(!items.length){
+    const empty=document.createElement("div");empty.className="download-empty";
+    empty.append(downloadIcon("empty"),downloadText("strong",tr("emptyDownloads")));
+    fragment.append(empty);
+  }
+  for(const item of items){
+    const active=item.state==="progressing",complete=item.state==="completed";
+    const row=document.createElement("article");row.className="download-row";
+    const icon=document.createElement("span");icon.className="download-icon";icon.append(downloadIcon("file"));
+    const copy=document.createElement("div");copy.className="download-copy";
+    const name=downloadText("strong",item.filename);name.title=item.filename;
+    const stateLabel=tr(item.needsReview?"reviewDownload":complete?"done":item.paused?"pausedDownload":active?"activeDownload":item.state==="cancelled"?"cancelled":"error");
+    const sizes=active&&item.totalBytes>0?bytes(item.receivedBytes)+" / "+bytes(item.totalBytes):bytes(item.receivedBytes);
+    copy.append(name,downloadText("small",sizes+" · "+stateLabel));
+    if(active&&!item.needsReview){
+      const progress=document.createElement("progress");
+      progress.setAttribute("aria-label",item.filename);
+      if(item.totalBytes>0){progress.max=item.totalBytes;progress.value=item.receivedBytes;}
+      copy.append(progress);
+    }
+    const actions=document.createElement("div");actions.className="download-actions";
+    function add(operation,label){
+      const button=document.createElement("button");button.type="button";button.title=tr(label);
+      button.setAttribute("aria-label",tr(label));button.dataset.downloadAction=item.id+":"+operation;
+      button.append(downloadIcon(operation));
+      button.onclick=async()=>{
+        button.disabled=true;message.hidden=true;
+        try{renderDownloads(await window.browserShell.downloadAction(item.id,operation));}
+        catch{message.textContent=tr("downloadActionError");message.hidden=false;}
+        finally{button.disabled=false;}
+      };
+      actions.append(button);
+    }
+    if(item.id){
+      if(item.canOpen){add("open","open");add("show","showDownload");}
+      else if(!item.needsReview){
+        if(item.canResume&&(item.paused||!active))add("resume","resumeDownload");
+        else if(active&&!item.paused)add("pause","pauseDownload");
+        if(active)add("cancel","cancelDownload");
+      }
+    }
+    row.append(icon,copy,actions);fragment.append(row);
+  }
+  box.replaceChildren(fragment);
+  if(focus)Array.from(box.querySelectorAll("button")).find(button=>button.dataset.downloadAction===focus)?.focus({preventScroll:true});
+}
 function renderBookmarks(items){items=items||[];const box=$("#favoritesList");if(!items.length){box.innerHTML=`<div class="empty"><b>☆</b><strong>${tr("emptyFavorites")}</strong><small>${tr("favoriteHint")}</small></div>`;return;}box.innerHTML=items.map((x)=>`<div class="favorite-row">${fav(x,"list-favicon")}<button data-open="${esc(x.url)}"><strong>${esc(x.title)}</strong><small>${esc(x.url)}</small></button><button data-remove="${x.id}">×</button></div>`).join("");fallbacks(box);box.querySelectorAll("[data-open]").forEach((b)=>b.onclick=()=>{window.browserShell.openBookmark(b.dataset.open);closePanel();});box.querySelectorAll("[data-remove]").forEach((b)=>b.onclick=async()=>renderBookmarks(await window.browserShell.removeBookmark(+b.dataset.remove)));}
 
 function updateVpnState(v={}){vpnState=v.state||"disconnected";vpnBusy=["connecting","reconnecting","disconnecting"].includes(vpnState);const connected=vpnState==="connected",title=v.error?"VPN: "+v.error:vpnBusy?tr("vpnBusy"):connected?tr("vpnOn"):tr("vpnOff");vpnButtons.forEach(button=>{button.disabled=vpnBusy;button.classList.toggle("connected",connected);button.classList.toggle("busy",vpnBusy);button.setAttribute("aria-pressed",String(connected));button.setAttribute("aria-label",title);button.title=title;});}

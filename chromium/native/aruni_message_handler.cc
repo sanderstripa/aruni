@@ -1919,6 +1919,16 @@ base::ListValue ReadDownloads(content::DownloadManager* manager) {
     }
     base::DictValue row;
     row.Set("filename", item->GetFileNameToReportUser().AsUTF8Unsafe());
+    row.Set("id", item->GetGuid());
+    row.Set("paused", item->IsPaused());
+    row.Set("canResume", item->CanResume() &&
+                         !item->IsDangerous() && !item->IsInsecure());
+    row.Set("canOpen", item->GetState() == download::DownloadItem::COMPLETE &&
+                       !item->GetFileExternallyRemoved() &&
+                       !item->IsDangerous() && !item->IsInsecure() &&
+                       item->CanOpenDownload());
+    row.Set("needsReview", item->IsDangerous() || item->IsInsecure());
+
     row.Set("state", state);
     row.Set("receivedBytes", static_cast<double>(item->GetReceivedBytes()));
     row.Set("totalBytes", static_cast<double>(item->GetTotalBytes()));
@@ -3182,6 +3192,42 @@ void AruniMessageHandler::Request(const base::ListValue& args) {
   }
   if (action == "browser.suggestions" && payload.is_string()) {
     ReplyWithAddressSuggestions(id, payload.GetString());
+    return;
+  }
+  if (action == "browser.downloads.action") {
+    const auto* request = payload.GetIfDict();
+    const auto* guid = request ? request->FindString("id") : nullptr;
+    const auto* operation = request ? request->FindString("operation") : nullptr;
+    auto* manager = downloads_->GetManager();
+    auto* item = manager && guid && guid->size() == 36
+                     ? manager->GetDownloadByGuid(*guid)
+                     : nullptr;
+    if (!item || !operation) {
+      fail("Download is unavailable");
+      return;
+    }
+    const auto state = item->GetState();
+    const bool safe = !item->IsDangerous() && !item->IsInsecure();
+    if (*operation == "cancel" && state == download::DownloadItem::IN_PROGRESS) {
+      item->Cancel(true);
+    } else if (*operation == "pause" && state == download::DownloadItem::IN_PROGRESS &&
+               !item->IsPaused() && safe) {
+      item->Pause();
+    } else if (*operation == "resume" && item->CanResume() && safe) {
+      item->Resume(true);
+    } else if ((*operation == "open" || *operation == "show") && safe &&
+               state == download::DownloadItem::COMPLETE &&
+               !item->GetFileExternallyRemoved() && item->CanOpenDownload()) {
+      if (*operation == "open") {
+        item->OpenDownload();
+      } else {
+        item->ShowDownloadInShell();
+      }
+    } else {
+      fail("Download action is unavailable");
+      return;
+    }
+    Reply(id, true, base::Value(ReadDownloads(manager)));
     return;
   }
   if (action == "browser.downloads.get") {

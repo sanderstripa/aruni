@@ -12,7 +12,7 @@
   const shield=el('div','navigation-shield');shield.hidden=true;document.body.append(shield);
   const overview=el('section','tab-overview');overview.hidden=true;document.body.append(overview);let overviewPrewarm=false,menuPrewarm=false;
   const head=el('div','overview-head'), search=el('input','navigation-search');search.placeholder='Поиск вкладок';search.setAttribute('aria-label','Поиск вкладок');
-  const closeOverview=button('×',()=>api.setOverview(false));closeOverview.classList.add('overview-close');closeOverview.setAttribute('aria-label','Закрыть обзор вкладок');head.append(el('h1','','Обзор вкладок'),search);if(!nativeBookmarks)head.append(closeOverview);overview.append(head);
+  const closeOverview=button('×',()=>api.setOverview(false));closeOverview.classList.add('overview-close','aruni-close');closeOverview.setAttribute('aria-label','Закрыть обзор вкладок');head.append(el('h1','','Обзор вкладок'),search);if(!nativeBookmarks)head.append(closeOverview);overview.append(head);
   const grid=el('div','overview-grid');overview.append(grid);search.oninput=renderOverview;
   const menuSearch=el('input','navigation-search');menuSearch.placeholder='Поиск закладок';menuSearch.setAttribute('aria-label','Поиск закладок');menuSearch.oninput=()=>{pane='list';query=menuSearch.value;renderMenu();};
   const contents=el('div','bookmark-tree'), actions=el('div','bookmark-actions');
@@ -241,7 +241,7 @@
     editorReturn=document.activeElement;
     const box=el('form','bookmark-editor');editor=box;
     box.setAttribute('role','dialog');box.setAttribute('aria-label',t(existing?'Изменить закладку':isFolder?'Новая папка':'Сохранить закладку',existing?'Edit bookmark':isFolder?'New folder':'Save bookmark'));
-    const top=el('div','bookmark-editor-head');top.append(el('strong','',box.getAttribute('aria-label')),button('×',()=>closeEditor()));top.lastChild.setAttribute('aria-label',t('Закрыть','Close'));box.append(top);
+    const top=el('div','bookmark-editor-head');top.append(el('strong','',box.getAttribute('aria-label')),button('×',()=>closeEditor()));top.lastChild.classList.add('aruni-close');top.lastChild.setAttribute('aria-label',t('Закрыть','Close'));box.append(top);
     function field(label,id,value){const wrap=el('label','bookmark-editor-field',label),input=el('input');input.id=id;input.value=value||'';input.required=true;wrap.append(input);box.append(wrap);return input;}
     const title=field(t('Название','Name'),'bookmarkTitle',existing?.title||(isFolder?'':page.title));
     const url=isFolder?null:field(t('Адрес','Address'),'bookmarkUrl',existing?.url||page.url);
@@ -286,7 +286,7 @@
   function setupLegacyActions(){
     actions.append(button('Все закладки',()=>{pane='list';parent=0;query='';menuSearch.value='';manage=false;renderMenu();}),button('Управление закладками',()=>{pane='list';manage=true;renderMenu();}),button('Добавить текущую страницу',add),button('Создать папку',folder),button('Импортировать закладки…',openBookmarkImport));
   const options=el('div','bookmark-options');
-  const settingsAction=button('Настройки закладок',()=>{closeMenu();api.openSettingsWindow();});
+  const settingsAction=button('Настройки закладок',openBookmarkSettings);
   settingsAction.id='bookmarkSettingsAction';options.append(settingsAction);menu.append(options);
   }
   function renderLegacyMenu(){if(pane==='import')return;contents.replaceChildren();if(parent){const current=rows.find(r=>r.id===parent);if(!current){parent=0;return renderLegacyMenu();}contents.append(button('‹ '+current.title,()=>{parent=current.parentId||0;renderMenu();}));}const matches=query?rows.filter(r=>(r.title+' '+(r.url||'')).toLocaleLowerCase().includes(query.toLocaleLowerCase())):children(parent);for(const r of matches){const line=el('div','bookmark-line');line.append(item(r));if(manage){line.append(button('Изменить',()=>edit(r)));}contents.append(line);}if(!matches.length)contents.append(el('p','','Закладок пока нет'));}
@@ -356,6 +356,15 @@
     renderMenu();
     if(value==='reading')refreshReading().catch(report);
   }
+  function showAllBookmarks(){
+    expanded.clear();
+    selectSection('bookmarks');
+  }
+  async function openBookmarkSettings(){
+    await closeMenu();
+    if(window.aruniOpenSettingsSurface)return window.aruniOpenSettingsSurface('interface','bookmarkSettings');
+    return api.openSettingsWindow('interface');
+  }
   function closeActions(focus=true){
     if(!popup||popup.hidden)return;
     popup.hidden=true;
@@ -377,11 +386,11 @@
     ]:[
       action('Создать папку','New folder',()=>{section='bookmarks';pane='list';renderMenu();return folder();}),
       action('Управление закладками','Manage bookmarks',()=>api.manageBookmarks()),
-      action('Все закладки','All bookmarks',()=>selectSection('bookmarks')),
+      action('Все закладки','All bookmarks',showAllBookmarks),
       action('Импортировать закладки…','Import bookmarks…',()=>openBookmarkImport()),
       action('Экспортировать закладки…','Export bookmarks…',()=>api.exportBookmarks()),
       sortAction,
-      settingsAction=action('Настройки закладок','Bookmark settings',()=>api.openSettingsWindow('bookmarks'))
+      settingsAction=action('Настройки закладок','Bookmark settings',openBookmarkSettings)
     ];
     if(!sorting)settingsAction.id='bookmarkSettingsAction';
     popup.replaceChildren(...list);
@@ -620,8 +629,8 @@ function renderOverview(){
  if(signature.length===overviewSignature.length&&signature.every((value,i)=>value===overviewSignature[i])&&grid.lastElementChild)return;
  overviewSignature=signature;
  const existing=new Map([...grid.querySelectorAll('[data-overview-id]')].map(n=>[Number(n.dataset.overviewId),n]));let index=0;
- for(const tab of tabs){let card=existing.get(tab.id);if(!card){card=el('article','overview-card');card.dataset.overviewId=tab.id;const preview=button('',async()=>{await api.switchTab(tab.id);await api.setOverview(false);});preview.classList.add('overview-preview');const caption=el('div','overview-caption'),title=el('span','overview-title'),close=button('×',()=>api.closeTab(tab.id));caption.append(icon(tab),title,close);card.append(preview,caption);}
-  existing.delete(tab.id);card.classList.toggle('active',!!tab.active);const preview=card.firstElementChild,caption=card.lastElementChild,title=tab.title||'Новая вкладка';preview.setAttribute('aria-label',title);caption.querySelector('.overview-title').textContent=title;caption.lastElementChild.setAttribute('aria-label','Закрыть '+title);
+ for(const tab of tabs){let card=existing.get(tab.id);if(!card){card=el('article','overview-card');card.dataset.overviewId=tab.id;const preview=button('',async()=>{await api.switchTab(tab.id);await api.setOverview(false);});preview.classList.add('overview-preview');const caption=el('div','overview-caption'),title=el('span','overview-title'),close=button('×',()=>api.closeTab(tab.id));close.classList.add('aruni-close');caption.append(icon(tab),title,close);card.append(preview,caption);}
+  existing.delete(tab.id);card.classList.toggle('active',!!tab.active);const preview=card.firstElementChild,caption=card.lastElementChild,title=tab.title||'Новая вкладка';preview.setAttribute('aria-label',title);caption.querySelector('.overview-title').textContent=title;caption.lastElementChild.setAttribute('aria-label',t('Закрыть ','Close ')+title);
   const imageKey=String(tab.favicon||'')+'|'+title;if(card.iconKey!==imageKey){caption.firstElementChild.replaceWith(icon(tab));card.iconKey=imageKey;}
   if(card.thumbnail!==tab.thumbnail){card.thumbnail=tab.thumbnail;preview.replaceChildren();if(tab.thumbnail){const image=el('img');image.decoding='async';image.src=tab.thumbnail;image.alt='';preview.append(image);}else preview.append(el('span','preview-placeholder','Превью появится после просмотра вкладки'));}
   if(grid.children[index]!==card)grid.insertBefore(card,grid.children[index]||null);index++;

@@ -315,7 +315,7 @@ def plan(source):
     # These pinned templates use semicolon-delimited assignments. Use Blink's
     # safe HTML setter in the privileged shell, retaining markup and attributes
     # that its sanitizer permits. Do not install a permissive Trusted Types policy.
-    for name, count in {"renderer.js": 10, "navigation.js": 6, "home.js": 1,
+    for name, count in {"renderer.js": 8, "navigation.js": 6, "home.js": 1,
                         "settings-icons.js": 1, "translation-ui.js": 1}.items():
         script, replaced = re.subn(
             r"([\w$]+)\.innerHTML\s*=\s*([^;]+);",
@@ -797,7 +797,7 @@ def plan(source):
         '#endif')
     history_assets = (
         "history-icon.svg", "history-native.js", "history-site.svg", "history.css", "history.html",
-        "history.js", "typography.css", "typography.js",
+        "history.js", "typography.css", "typography.js", "select-control.css", "select-control.js",
     )
     history_resources = "".join(
         f'  data_source->AddResourcePath("aruni/{path}",\n'

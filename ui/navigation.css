@@ -112,8 +112,8 @@ body .downloads-panel {
 .download-actions { display: flex; gap: 1px; }
 .download-actions button { cursor: pointer; }
 
-.bookmark-action-menu .nav-action,.bookmark-context .nav-action{font:var(--type-menu);min-height:30px;padding:6px 10px}
-.bookmark-action-menu,.bookmark-context{padding:5px;border-radius:10px}
+.bookmark-context .nav-action{font:var(--type-menu);min-height:30px;padding:6px 10px}
+.bookmark-context{padding:5px;border-radius:10px}
 
 .downloads-panel .panel-heading{min-height:44px;padding:8px 12px;border-bottom:1px solid var(--line);font:var(--type-compactControl)}
 .downloads-panel .panel-heading strong{font:var(--type-compactControl)}

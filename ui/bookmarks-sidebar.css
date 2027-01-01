@@ -181,11 +181,11 @@ body .aruni-bookmarks-sidebar > .navigation-search {
   width: 100%;
   min-width: 0;
   height: auto;
-  min-height: 28px;
-  padding: 5px 7px;
+  min-height: 30px;
+  padding: 6px 10px;
   border-radius: 6px;
   white-space: normal;
-  font: inherit;
+  font: var(--type-menu);
   overflow-wrap: anywhere;
 }
 .aruni-bookmarks-sidebar :focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }

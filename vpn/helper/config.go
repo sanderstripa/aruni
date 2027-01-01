@@ -125,12 +125,13 @@ func normalizeVLESSEncryption(value string) (string, error) {
 	}
 	for i := firstKey; i < len(parts); i++ {
 		// Query decoding maps unescaped plus signs in standard Base64 to spaces.
+		// Match Xray's Base64 decoder, then emit the canonical spelling.
 		segment := strings.ReplaceAll(parts[i], " ", "+")
 		var key []byte
 		for _, encoding := range []*base64.Encoding{
 			base64.RawURLEncoding, base64.URLEncoding, base64.RawStdEncoding, base64.StdEncoding,
 		} {
-			decoded, err := encoding.Strict().DecodeString(segment)
+			decoded, err := encoding.DecodeString(segment)
 			if err == nil && (len(decoded) == 32 || len(decoded) == 1184) {
 				key = decoded
 				break

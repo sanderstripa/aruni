@@ -224,6 +224,13 @@ func TestNormalizeVLESSEncryptionPreservesKeyBytes(t *testing.T) {
 			t.Fatalf("unexpected normalized configuration: %q, %v", got, err)
 		}
 	}
+	// Xray accepts both spellings because unused trailing bits do not change the decoded bytes.
+	canonical := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
+	nonCanonical := canonical[:len(canonical)-1] + "B"
+	got, err := normalizeVLESSEncryption(prefix + nonCanonical)
+	if err != nil || got != prefix+canonical {
+		t.Fatal("could not normalize an Xray-compatible Base64 segment")
+	}
 	for _, corrupt := range []string{"test", strings.Repeat("x", 44)} {
 		if _, err := normalizeVLESSEncryption(prefix + corrupt); err == nil {
 			t.Fatal("accepted a corrupted encryption key")

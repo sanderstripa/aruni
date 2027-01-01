@@ -171,19 +171,23 @@
     }
     requestAnimationFrame(()=>{tick('metrics');tick('disk')});
   }
-  let operation='check',updateBusy=false,updateText='',downloadSize=0,downloadedBytes=0;
+  const bundledComponentVersions = [];
+  let operation='check',updateBusy=false,updateText='',downloadSize=0,downloadedBytes=0,lastUpdateCheck=null,updateCurrent=false;
   function refreshUpdate(){
     const node=$('control-settings-checkUpdates');if(!node)return;
     const btn=node.querySelector('button');btn.disabled=updateBusy;
     btn.textContent=operation==='download'?t('Скачать','Download'):operation==='install'?t('Перезапустить','Restart'):t('Проверить обновления','Check for updates');
-    node.querySelector('small').textContent=updateText||t('Обновления ещё не проверены','Updates have not been checked');
+    node.querySelector('.about-update-status').textContent=updateText||t('Обновления ещё не проверены','Updates have not been checked');
+    node.querySelector('.about-update-time').textContent=lastUpdateCheck?t('Последняя проверка: ','Last checked: ')+lastUpdateCheck.toLocaleString(t('ru-RU','en-US')):'';
+    node.dataset.current=String(updateCurrent&&!updateBusy);
     const progress=node.querySelector('progress');
     progress.hidden=!(updateBusy&&operation==='download'&&downloadSize);
     if(!progress.hidden){progress.max=downloadSize;progress.value=downloadedBytes;}
   }
   async function updateBrowser(){
     if(updateBusy)return;
-    updateBusy=true;downloadedBytes=0;
+    const checking=operation==='check';
+    updateBusy=true;downloadedBytes=0;updateCurrent=false;
     updateText={check:t('Проверка…','Checking…'),download:t('Скачивание…','Downloading…'),install:updateText}[operation];
     refreshUpdate();
     const timer=operation==='download'&&setInterval(async()=>{
@@ -212,7 +216,7 @@
           operation='install';
           updateText=result.coreState===10?t('Завершите текущие действия и повторите перезапуск','Finish current activity and retry the restart'):t('Обновление готово','Update ready');
         }else if(result.coreState===2){
-          operation='check';updateText=t('Установлена актуальная версия','Up to date');
+          operation='check';updateCurrent=true;updateText=t('Установлена актуальная версия','Up to date');
         }else{
           throw Error(t('Update Core завершил операцию с ошибкой','Update Core could not finish'));
         }
@@ -222,7 +226,7 @@
       if(operation==='check'){
         downloadSize=result.size;
         updateText=result.size?t('Доступна версия ','Available version ')+result.version:t('Установлена актуальная версия','Up to date');
-        if(result.size)operation='download';
+        if(result.size)operation='download';else updateCurrent=true;
       }else if(operation==='download'){
         operation='install';updateText=t('Обновление готово','Update ready');
       }else{
@@ -231,7 +235,7 @@
     }catch(e){
       updateText={check:t('Не удалось проверить обновления','Update check failed'),download:t('Не удалось скачать обновление','Download failed'),install:t('Не удалось запустить установку','Installation failed')}[operation]+' · '+e.message;
       operation='check';
-    }finally{clearInterval(timer);updateBusy=false;refreshUpdate()}
+    }finally{if(checking)lastUpdateCheck=new Date();clearInterval(timer);updateBusy=false;refreshUpdate()}
   }
   const featuresSection={id:'features',ru:'Возможности Aruni',en:'Aruni features',
     hint:'Что умеет браузер и где найти нужные команды.',
@@ -545,21 +549,79 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
     if(!state.incognito)renderHistoryCleanup(content);
   }
   function renderFeatures(content){window.aruniFeatureGallery.render(content,{t,openSection,report,settings:{adblock:current.rules?.blocking?.enabled},openOverview:async()=>{await queue;await window.browserShell.setOverview(true);await requestClose();}});}
-  function renderSection(){interfacePreview=null;const content=$('sectionContent');content.replaceChildren();const s=sections.find(x=>x.id===section);if(!s)return;const h=el('header',undefined,'section-heading');const words=el('div');words.append(el('p',t(s.hint,s.enHint)));h.append(icon(s.id),words);if(section==='about'){
-      const logo=el('img');logo.src='aruni-icon-new.png';logo.width=76;logo.height=76;logo.alt='';
+  function renderAboutVersions(){
+    const grid=el('div',undefined,'about-bento');
+    const bundled=new Map(bundledComponentVersions);
+    const aruni=state.update?.aruni;
+    const groups=[
+      ['Браузер','Browser','globe', [['Aruni',aruni],['Chromium',state.update?.chromium]]],
+      ['VPN','VPN','vpn', [['Xray Core',null,'xray'],['TSudoku',null,'tsudoku'],['VPN Host',aruni]]],
+      ['Блокировка рекламы','Ad blocking','privacy', [['Aruni Adblock'],['Adblock Engine']]],
+      ['Распознавание речи','Speech recognition','microphone', [['Whisper.cpp'],['Whisper Tiny']]],
+      ['Перевод','Translation','translation', [['Bergamot Translator'],['Bergamot WASM'],['tinyld'],['VOT',bundled.get('Voice Over Translation')]]],
+      ['QR-коды','QR codes','qr', [['qrcode-generator'],['ZXing-WASM']]],
+      ['Распознавание текста','Text recognition','scan', [['Tesseract.js'],['Tesseract.js Core'],['Tesseract Data EN',bundled.get('Tesseract data (EN)')],['Tesseract Data RU',bundled.get('Tesseract data (RU)')]]],
+      ['Режим чтения','Reader mode','reading', [['Readability',bundled.get('Readability')?.replace(/^SHA-256\s+/,'')]]],
+      ['Системные компоненты','System components','general', [['MCP Bridge',aruni],['Update Core','2.0'],['Connect Installer Core']]]
+    ];
+    for(const [ru,en,symbol,items] of groups){
+      const card=el('section',undefined,'about-component-card');
+      const heading=el('h4');heading.append(icon(symbol),el('span',t(ru,en)));
+      const list=el('dl',undefined,'about-version-list');
+      for(const [name,value=bundled.get(name),id] of items){
+        const row=el('div',undefined,'about-version-row');
+        const version=el('dd',id?t('Определение…','Reading…'):value||'—');
+        row.append(el('dt',name),version);list.append(row);
+        if(id)window.aruniComponents.status(id).then(result=>{
+          if(version.isConnected)version.textContent=result.installed?.replace(/^v(?=\d)/i,'')||t('Не определена','Unknown');
+        }).catch(()=>{if(version.isConnected)version.textContent=t('Не определена','Unknown');});
+      }
+      card.append(heading,list);grid.append(card);
+    }
+    return grid;
+  }
+  function aboutLink(label,url){
+    const link=el('a',label,'about-link');link.href=url;
+    link.addEventListener('click',e=>{e.preventDefault();window.browserShell.openTab(url).catch(report);});
+    return link;
+  }
+  function aboutLicenses(){
+    dialog(t('Лицензионная информация','License information'),box=>{
+      const links=[
+        ['Chromium','https://chromium.googlesource.com/chromium/src/+/main/LICENSE'],
+        ['Aruni Adblock','https://github.com/sanderstripa/aruni/tree/main/adblock/notices'],
+        ['Whisper.cpp','https://github.com/sanderstripa/aruni/tree/main/ui/speech'],
+        [t('Перевод, QR и OCR','Translation, QR and OCR'),'https://github.com/sanderstripa/aruni/blob/main/ui/third_party/notices/THIRD-PARTY.md'],
+        ['Voice Over Translation','https://github.com/sanderstripa/aruni/blob/main/ui/third_party/vot/LICENSE'],
+        ['Readability','https://github.com/sanderstripa/aruni/blob/main/ui/third_party/Readability.LICENSE.md'],
+        ['Xray Core','https://github.com/XTLS/Xray-core/blob/main/LICENSE'],
+        ['TSudoku','https://github.com/SUDOKU-ASCII/tsudoku']
+      ];
+      for(const [label,url] of links)box.append(aboutLink(label,url));
+    });
+  }
+  function renderAboutProject(content){
+    const footer=el('footer',undefined,'about-footer');
+    const github=aboutLink('GitHub','https://github.com/sanderstripa/aruni');github.append(icon('open'));
+    footer.append(el('span',t('О проекте','About the project')),github,button(t('Лицензионная информация','License information'),aboutLicenses,'about-license-link'),el('strong','by Connect'));
+    content.append(footer);
+  }
+  function renderSection(){interfacePreview=null;const content=$('sectionContent');content.replaceChildren();content.dataset.section=section;const s=sections.find(x=>x.id===section);if(!s)return;const h=el('header',undefined,'section-heading');const words=el('div');words.append(el('p',t(s.hint,s.enHint)));h.append(icon(s.id),words);if(section==='about'){
+      const logo=el('img');logo.src='aruni-icon-new.png';logo.width=60;logo.height=60;logo.alt='';
       h.classList.add('about-hero');
       h.replaceChildren(logo,el('h2','Aruni'));
-      if(state.update?.aruni)h.append(el('p',state.update.aruni+' Developer Preview'));
+      h.append(el('p','Developer Preview'));
     }
     if(section!=='features')content.append(h);
     if(section==='history')renderHistory(content);
     if(section==='features')renderFeatures(content);
     for(const g of s.groups){if(g.rows.some(r=>r.key==='checkUpdates')){
       const updates=el('div',undefined,'row about-updates');updates.id='control-settings-checkUpdates';updates.tabIndex=-1;
-      const status=el('small','');status.setAttribute('role','status');
+      const status=el('strong','','about-update-status');status.setAttribute('role','status');
+      const statusGroup=el('div',undefined,'about-update-copy');statusGroup.append(status,el('small','','about-update-time'));
       const progress=el('progress');progress.hidden=true;
       progress.setAttribute('aria-label',t('Ход скачивания','Download progress'));
-      updates.append(status,progress,button('',updateBrowser));h.append(updates);queueMicrotask(refreshUpdate);continue;
+      updates.append(statusGroup,button('',updateBrowser),progress);content.append(updates);queueMicrotask(refreshUpdate);continue;
     }const card=el('article',undefined,'card');card.append(el('h3',t(g.ru,g.en)));
       if(section==='startup'&&g!==weather)card.classList.add('startup-page-group');
       if(g===weather)card.querySelector('h3').prepend(icon('weather'));
@@ -584,7 +646,7 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
           renderExtensionPins(pins);
           card.append(n);requestAnimationFrame(()=>placeExtensions());continue;
         }
-        if(r.key==='defaultBrowser')text.append(el('small',t(state.capabilities?.defaultBrowser?'Aruni используется как браузер по умолчанию':'Aruni не является браузером по умолчанию',state.capabilities?.defaultBrowser?'Aruni is the default browser':'Aruni is not the default browser')));if(r.type==='vpnProfiles'){text.remove();n.classList.add('long');const host=el('div',undefined,'vpn-profile-manager');n.append(host);window.aruniVpnSettings.render(host);}else if(r.type==='mcpPanel'){text.remove();n.classList.add('long');const host=el('div',undefined,'mcp-panel');n.append(host);window.aruniMcpSettings.render(host);}else if(r.type==='mcpAllowlist'){text.remove();n.classList.add('long');const host=el('div',undefined,'mcp-panel');n.append(host);window.aruniMcpSettings.renderAllowlist(host);}else if(r.type==='mcpAudit'){text.remove();n.classList.add('long');const host=el('div',undefined,'mcp-panel');n.append(host);window.aruniMcpSettings.renderAudit(host);}else if(r.type==='components'){text.remove();n.classList.add('long');const host=el('div',undefined,'component-manager');n.append(host);window.aruniComponents.render(host);}else if(r.type==='action'){if(r.key==='versions'){const grid=el('div',undefined,'version-grid');for(const [name,value] of [['Chromium',state.update?.chromium]]){const cell=el('div');cell.append(el('span',name),el('strong',value||'—'));grid.append(cell);}n.classList.add('long');n.replaceChildren(grid);}else n.append(button(r.key==='defaultBrowser'?t(state.capabilities?.defaultBrowser?'Настройки Windows':'Сделать основным',state.capabilities?.defaultBrowser?'Windows settings':'Make default'):t('Открыть','Open'),()=>runAction(r.key)));}
+        if(r.key==='defaultBrowser')text.append(el('small',t(state.capabilities?.defaultBrowser?'Aruni используется как браузер по умолчанию':'Aruni не является браузером по умолчанию',state.capabilities?.defaultBrowser?'Aruni is the default browser':'Aruni is not the default browser')));if(r.type==='vpnProfiles'){text.remove();n.classList.add('long');const host=el('div',undefined,'vpn-profile-manager');n.append(host);window.aruniVpnSettings.render(host);}else if(r.type==='mcpPanel'){text.remove();n.classList.add('long');const host=el('div',undefined,'mcp-panel');n.append(host);window.aruniMcpSettings.render(host);}else if(r.type==='mcpAllowlist'){text.remove();n.classList.add('long');const host=el('div',undefined,'mcp-panel');n.append(host);window.aruniMcpSettings.renderAllowlist(host);}else if(r.type==='mcpAudit'){text.remove();n.classList.add('long');const host=el('div',undefined,'mcp-panel');n.append(host);window.aruniMcpSettings.renderAudit(host);}else if(r.type==='components'){text.remove();n.classList.add('long');const host=el('div',undefined,'component-manager');n.append(host);window.aruniComponents.render(host);}else if(r.type==='action'){if(r.key==='versions'){n.classList.add('long','about-versions');card.classList.add('about-components');n.replaceChildren(renderAboutVersions());}else n.append(button(r.key==='defaultBrowser'?t(state.capabilities?.defaultBrowser?'Настройки Windows':'Сделать основным',state.capabilities?.defaultBrowser?'Windows settings':'Make default'):t('Открыть','Open'),()=>runAction(r.key)));}
         else if(r.type==='segments'){const box=el('div',undefined,'segments');box.setAttribute('role','radiogroup');box.setAttribute('aria-label',t(r.ru,r.en));for(const o of r.options){const label=el('label'),input=el('input');input.type='radio';input.name=r.store+'-'+r.key;input.value=o.value;input.checked=get(r)===o.value;input.onchange=()=>{const kind={startupPage:'startup',newTabMode:'newTab',homeMode:'home'}[r.key];if(kind&&input.value!=='custom')$('control-settings-'+kind+'Url').querySelector('input').removeAttribute('data-custom-mode');if(kind&&input.value==='custom'&&!current.settings[kind+'Url']){const target=$('control-settings-'+kind+'Url');target.hidden=false;const field=target.querySelector('input');field.disabled=false;field.dataset.customMode=kind+'Mode';field.focus();return;}set(r,o.value);};label.append(input,el('span',t(o.ru,o.en)));box.append(label);}n.append(box);}
         else{const input=el(r.type==='select'?'select':r.type==='textarea'?'textarea':'input');input.id=r.store==='settings'?r.key:r.store+'-'+r.key;input.setAttribute('aria-label',t(r.ru,r.en));if(r.type==='select'){for(const o of (r.store==='reader'&&r.key==='font'&&current.readerFonts?current.readerFonts.map(f=>opt(f.id,f.label)):r.options))input.append(new Option(t(o.ru,o.en),o.value));if(r.store==='reader'&&r.key==='size'&&!r.options.some(o=>o.value===get(r)))input.append(new Option(String(get(r)),get(r)));input.value=get(r);}else{if(r.type!=='textarea')input.type=r.type==='toggle'?'checkbox':r.type==='url'?'url':'text';if(r.type==='toggle')input.checked=get(r)!==false;else input.value=get(r)||'';if(r.type==='url')input.placeholder='google.com';if(r.key==='downloadPath'){input.placeholder=t('Папка загрузок Windows','Windows downloads folder');input.title=input.value;}}
           input.onchange=()=>{if(r.key.endsWith('Mode')&&['startupMode','newTabMode','homeMode'].includes(r.key)&&input.value==='custom'&&!current.settings[r.key.replace('Mode','Url')]){const target=$('control-settings-'+r.key.replace('Mode','Url'));target.hidden=false;const field=target.querySelector('input');field.disabled=false;field.dataset.customMode=r.key;field.focus();return;}set(r,r.type==='toggle'?input.checked:input.value);};if(['text','url','textarea'].includes(r.type))input.onkeydown=e=>{if(e.key==='Enter'&&r.type!=='textarea'){e.preventDefault();input.blur();}};if(r.store==='settings'&&r.type==='toggle')input.dataset.setting=r.key;n.append(input);if(r.key==='homeWeatherCity')attachCities(input,n,r);}
@@ -639,7 +701,7 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
         const last=card.querySelector('.import-last');if(last)card.append(last);
       }
       content.append(card);
-    }updateConditional();
+    }if(section==='about')renderAboutProject(content);updateConditional();
   }
 
   async function renderExtensionPins(host){

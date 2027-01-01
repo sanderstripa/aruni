@@ -105,5 +105,5 @@
    if(host.isConnected)for(const update of updates)update();
   });
  }
- window.aruniComponents={render};
+ window.aruniComponents={render,status:id=>manage({component:id,operation:'status'})};
 })();

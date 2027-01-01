@@ -2,7 +2,7 @@
 
 #include <array>
 #include <atomic>
-#include <set>
+#include <algorithm>
 #include <optional>
 #include <cmath>
 #include <string>
@@ -246,10 +246,10 @@ class AruniHomeHandler : public content::WebUIMessageHandler,
       auto* contents = web_ui()->GetWebContents();
       const auto& url = contents->GetLastCommittedURL();
       const std::string section = payload.is_string() ? payload.GetString() : "";
-      static const std::set<std::string> sections = {"features", "vpn", "privacy",
+      static constexpr std::array<std::string_view, 9> sections = {"features", "vpn", "privacy",
           "history", "translation", "reading", "interface", "mcp", "extensions"};
       if (profile.IsOffTheRecord() || url.path() != "/aruni/features.html" ||
-          !sections.contains(section)) {
+          std::ranges::find(sections, section) == sections.end()) {
         fail("Invalid features settings destination");
         return;
       }

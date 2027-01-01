@@ -1,10 +1,10 @@
 {
   "xray": {
     "repository": "XTLS/Xray-core",
-    "version": "v26.10.31",
+    "version": "v26.12.31",
     "archive": "Xray-windows-64.zip",
-    "url": "https://github.com/XTLS/Xray-core/releases/download/v26.10.31/Xray-windows-64.zip",
-    "sha256": "2e04a9995a6f2ad1b28c0bb25c708ecb2695e43a1c9c7889c4b6ac2b48cf7a6a"
+    "url": "https://github.com/XTLS/Xray-core/releases/download/v26.12.31/Xray-windows-64.zip",
+    "sha256": "541f954e95784443e84a0fe5fd09d636d139e155273b095cd810adc008bcd4b3"
   },
   "tsudoku": {
     "repository": "SUDOKU-ASCII/tsudoku",

@@ -20,7 +20,7 @@ endforeach()
 
 FetchContent_Declare(whisper
   GIT_REPOSITORY https://github.com/ggml-org/whisper.cpp.git
-  GIT_TAG 4979e04f5dcaccb36057e059bbaed8a2f5288315
+  GIT_TAG 96ec4d9823e9d0211944172da35f9f29134af990
   GIT_SHALLOW FALSE
 )
 FetchContent_MakeAvailable(whisper)

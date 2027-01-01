@@ -43,7 +43,6 @@
   "VOTVersion": "Версия",
   "VOTLoader": "Загрузчик",
   "VOTBrowser": "Браузер",
-  "VOTShowPiPButton": "Показывать кнопку «Картинка в картинке»",
   "langs": {
     "auto": "Авто",
     "az": "Азербайджанский",
@@ -190,7 +189,6 @@
   "VOTDownloadWithName": "Загружать файлы с названием видео",
   "VOTUpdateLocaleFiles": "Обновить файлы локализации",
   "VOTLocaleHash": "Хеш перевода",
-  "VOTUpdatedAt": "Обновлено в",
   "VOTNeedWebAudioAPI": "Чтобы включить, у вас должен быть Web Audio API",
   "VOTMediaCSPEnabledOnSite": "На этом сайте включен Media CSP",
   "VOTOnlyBypassMediaCSP": "Использовать только для обхода Media CSP",
@@ -220,7 +218,8 @@
   "services": {
     "yandexbrowser": "Яндекс Браузер",
     "msedge": "Microsoft Edge",
-    "rust-server": "Сервер на Rust"
+    "rust-server": "Сервер на Rust",
+    "deeplapi": "DeepL (API)"
   },
   "aboutExtension": "О расширении",
   "appearance": "Внешний вид",
@@ -239,8 +238,6 @@
   "minButtonPositionContainer": "Положение кнопки меняется только на проигрывателях размером более 600 пикселей.",
   "VOTTranslateProxyStatusDefault": "Полное отключение проксирования в вашей стране может привести к поломке расширения",
   "PressTheKeyCombination": "Нажмите комбинацию клавиш...",
-  "VOTUseAudioDownload": "Использовать загрузку аудио",
-  "VOTUseAudioDownloadWarning": "Отключение загрузки аудио может нарушить работоспособность расширения",
   "VOTAccountRequired": "Функция доступна только после входа",
   "VOTMyAccount": "Мой аккаунт",
   "VOTLogout": "Выйти",
@@ -275,5 +272,17 @@
   "sendErrorReportsDescription": "Помогает нам находить и исправлять ошибки. Присылаются только технические подробности",
   "VOTSubtitlesTranslationLanguage": "Язык перевода слов и фраз",
   "VOTSameAsMenuLanguage": "То же, что и язык меню",
-  "VOTMediaProxyHost": "Введите адрес медиа-прокси-сервера"
+  "VOTMediaProxyHost": "Введите адрес медиа-прокси сервера",
+  "VOTCheckingForUpdate": "Проверяю наличие обновлений...",
+  "VOTUpdateCheckFailed": "Не удалось проверить наличие обновлений",
+  "VOTUpdateAvailable": "Доступна новая версия {0}",
+  "VOTUpdatedDate": "Обновлено {0}",
+  "QuickAction": "Быстрое действие #{0}",
+  "textTranslationFailed": "Не удалось перевести текст",
+  "VOTDeeplApiKey": "API-ключ DeepL (обязательно)",
+  "VOTDeeplApiKeyPlaceholder": "Введите свой API-ключ DeepL",
+  "VOTSyncVolumeOff": "Выключено",
+  "VOTSyncVolumeDelta": "Дельта",
+  "VOTSyncVolumeYandexLike": "Как в YaBrowser",
+  "VOTSyncVolumeRatio": "Громкость перевода относительно видео"
 }

@@ -397,8 +397,8 @@ std::optional<base::DictValue> BundledVideoResponse(const base::DictValue& reque
   const auto separator = path.find('/');
   if (separator == std::string_view::npos) return std::nullopt;
   const auto revision = path.substr(0, separator);
-  if (revision != "master" && revision != "1.12.3" &&
-      revision != "f32ee1670f6b7b26e5cdeffc0010a03842c960b2") return std::nullopt;
+  if (revision != "master" && revision != "1.12.11" &&
+      revision != "0e708e8b4e6777041f97542516d23a35c5d291fe") return std::nullopt;
   path.remove_prefix(separator);
   int resource = 0;
   if (path == "/src/localization/hashes.json") resource = IDR_WEBUI_BROWSER_ARUNI_THIRD_PARTY_VOT_HASHES_JSON;
@@ -6571,7 +6571,7 @@ void AruniMessageHandler::ReceiveVideoRequest(int tab_id, int generation, base::
       if (*operation == "watch") video.watcher = *id;
       reply.Set("enabled", true);
       reply.Set("incognito", browser_->GetProfile()->IsOffTheRecord());
-      reply.Set("version", "1.12.3");
+      reply.Set("version", "1.12.11");
       reply.Set("values", std::move(*values));
     } else {
       reply.Set("ok", false);

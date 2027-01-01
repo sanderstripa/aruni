@@ -6,7 +6,7 @@ async function test(enabled){
  let api,cache={responseLanguage:'ru'},watch;const calls=[];
  const context=vm.createContext({console,Promise,Blob,Headers,TextDecoder,TextEncoder,ArrayBuffer,Uint8Array,structuredClone,atob,btoa,setTimeout,clearTimeout,URL,URLSearchParams,crypto:webcrypto,window:{},document:new EventTarget(),Event});
  context.window.__aruniVideoNative=(raw,callback)=>{const data=JSON.parse(raw);calls.push(data);if(data.op==='watch'){watch=callback;return;}let result={ok:true};
-  if(data.op==='init')result={ok:true,enabled,values:cache,version:'1.12.3'};
+  if(data.op==='init')result={ok:true,enabled,values:cache,version:'1.12.11'};
   if(data.op==='set')cache[data.key]=data.value;
   if(data.op==='xhr')result={ok:true,status:200,body:btoa('translated'),url:data.url,headers:'Content-Type: text/plain',contentType:'text/plain'};
   callback(JSON.stringify(result));

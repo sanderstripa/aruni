@@ -331,12 +331,12 @@ def plan(source):
         "new Worker(globalThis.aruniVisionScriptPolicy?.createScriptURL(e)??e);return r").encode()
     worker_runtime = vision + "tesseract-worker.min.js"
     assets[worker_runtime] = replace_once(
-        assets[worker_runtime].decode(), "importScripts(c),void 0",
-        "importScripts((globalThis.aruniVisionCorePolicy??=globalThis.trustedTypes?.createPolicy("
+        assets[worker_runtime].decode(), "r.g.importScripts(l),void 0",
+        "r.g.importScripts((globalThis.aruniVisionCorePolicy??=globalThis.trustedTypes?.createPolicy("
         "'aruni-vision-core',{createScriptURL:u=>{if(u!==new URL('tesseract-core-lstm.wasm.js',"
         "location.href).href)throw new TypeError('Blocked OCR core URL');return u;}}))"
-        "?.createScriptURL(c)??c),void 0").encode()
-    # Tesseract 6 reads in-memory language bytes from .data but its initializer
+        "?.createScriptURL(l)??l),void 0").encode()
+    # Tesseract reads in-memory language bytes from .data but its initializer
     # must pass the corresponding .code to the native engine, not the bytes.
     assets[worker_runtime] = replace_once(
         assets[worker_runtime].decode(), 'return"string"==typeof t?t:t.data})).join("+")',

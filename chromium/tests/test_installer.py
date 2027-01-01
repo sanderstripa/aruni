@@ -9,7 +9,7 @@ class SharedInstallerWiring(unittest.TestCase):
     def test_pin_matches_merged_aruni_core(self):
         pin = json.loads((ROOT / "installer-core.json").read_text())
         self.assertEqual(pin["repository"], "sanderstripa/connect")
-        self.assertEqual(pin["commit"], "81575f6da1762a3cc3bfc975ae598f3f9ac6082e")
+        self.assertEqual(pin["commit"], "f0f0b05cdf69e1a272aa11a42bf7a11dc00ea8d4")
         self.assertEqual(pin["path"], "installer-core")
 
     def test_build_uses_first_class_aruni_product(self):

@@ -36,9 +36,9 @@ QR Code is a registered trademark of DENSO WAVE INCORPORATED.
 
 ## Local QR and OCR
 
-The browser packages the ZXing-WASM 2.2.0 reader (MIT wrapper and Apache-2.0
-[ZXing-C++ core](https://github.com/zxing-cpp/zxing-cpp)), Tesseract.js 6.0.1 and
-Tesseract.js Core 6.0.0 (Apache-2.0), and English and Russian LSTM data from
+The browser packages the ZXing-WASM 3.1.9 reader (MIT wrapper and Apache-2.0
+[ZXing-C++ core](https://github.com/zxing-cpp/zxing-cpp)), Tesseract.js 7.0.0 and
+Tesseract.js Core 7.0.0 (Apache-2.0), and English and Russian LSTM data from
 the `4.0.0_best_int` distributions of `@tesseract.js-data/eng` and
 `@tesseract.js-data/rus` 1.0.0. See the [ZXing-WASM source](https://github.com/Sec-ant/zxing-wasm),
 [Tesseract.js source](https://github.com/naptha/tesseract.js),
@@ -49,8 +49,8 @@ licensed under Apache-2.0. License texts are in `third_party/vision/licenses`.
 
 | npm archive | SHA-256 |
 | --- | --- |
-| zxing-wasm-2.2.0.tgz | 3aabbaf0f1d86feb6f3a1a1b7d01a83186de809ad790fdf900afd8d9cc7cad06 |
-| tesseract.js-6.0.1.tgz | 4a208f2560a527ea9fc339ba2fdf125c13bca6638c194a149379601a1418d0ed |
-| tesseract.js-core-6.0.0.tgz | 197b53b6bc42b7270c99b079e438992096d71a2b9b8237c6349491bd22fbd5a0 |
+| zxing-wasm-3.1.9.tgz | 4f273385f024311f47ea4a183a13fc1fef21fac6fdca975c783353e6514fcb3c |
+| tesseract.js-7.0.0.tgz | 9a93bf51c3387f945d10a24bf8b3a4bf2e45c7c7161b8242aafbaf9d3c4b606a |
+| tesseract.js-core-7.0.0.tgz | ba584355515eaff877552022853c0e71f2cb70466e759d1d6940484929718ee0 |
 | tesseract.js-data-eng-1.0.0.tgz | c9bddf2e2f0a214ac7918f3f4a3caf45e09ce8674fe26662ae7787ac8927f7bb |
 | tesseract.js-data-rus-1.0.0.tgz | 57b66bc5becf6ecfeb337c4eecf3d9770e17e3ea9f2c9c28e308c5cd04ce1be2 |

@@ -1,26 +1,26 @@
 {
   "repository": "ilyhalight/voice-over-translation",
-  "tag": "1.12.3",
-  "commit": "f32ee1670f6b7b26e5cdeffc0010a03842c960b2",
-  "asset": "dist/vot-min.user.js",
+  "tag": "1.12.11",
+  "commit": "0e708e8b4e6777041f97542516d23a35c5d291fe",
+  "asset": "https://github.com/ilyhalight/voice-over-translation/releases/download/1.12.11/vot-min.user.js",
   "license": "MIT",
   "scope": "HTTPS YouTube main frames; GM APIs are captured in a private native-backed closure. No arbitrary remote JavaScript updates.",
-  "upstreamGitBlob": "5c96a15d6b51a9a70320d04152342156a12c9593",
   "bundledLocales": [
     {
       "file": "hashes.json",
       "upstream": "src/localization/hashes.json",
-      "gitBlob": "35a6249a24625430989c186ea9745cf8fca6b683"
+      "gitBlob": "eb34cd81e9b3f51e227d631366627a5baed1e425"
     },
     {
       "file": "locales/en.json",
       "upstream": "src/localization/locales/en.json",
-      "gitBlob": "af662a2c025f4cc611874e70c505e582d7772966"
+      "gitBlob": "8c24fa769f5df943035225e17caef1c8e68aa1d2"
     },
     {
       "file": "locales/ru.json",
       "upstream": "src/localization/locales/ru.json",
-      "gitBlob": "0de2f871f5a43340b84b279f171f414ed53bbd1a"
+      "gitBlob": "4242185ccf3fd85aed727c03477f34514c0eb857"
     }
-  ]
+  ],
+  "assetSHA256": "c4faae3b37f2e60853df229771a62d1920b4ffca3f61bdf5d880579da159690f"
 }

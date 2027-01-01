@@ -1,4 +1,4 @@
-﻿# Build aruni_home_speech.dll (offline Home voice search, whisper.cpp v1.8.2).
+﻿# Build aruni_home_speech.dll (offline Home voice search, whisper.cpp v1.9.6).
 # Run ONLY when no Chromium build (siso/ninja/autoninja) is running.
 [CmdletBinding()]
 param(
@@ -9,7 +9,7 @@ param(
   [int]$Jobs = 2
 )
 $ErrorActionPreference = 'Stop'
-$pinned = '4979e04f5dcaccb36057e059bbaed8a2f5288315'
+$pinned = '96ec4d9823e9d0211944172da35f9f29134af990'
 if (Get-Process siso,ninja,autoninja -ErrorAction SilentlyContinue) {
   throw 'A Chromium build is running; build the speech DLL afterwards, never in parallel'
 }

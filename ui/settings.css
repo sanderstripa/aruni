@@ -249,26 +249,34 @@ dialog.imp2 .imp2-pw small .imp2-chip{display:flex;width:max-content;margin:4px 
 
 .vpn-profile-tools{display:flex;gap:8px;align-items:center}.vpn-profile-tools input{min-width:0}.vpn-profile-tools button{flex:none}
 
-/* About Aruni: compact adaptive component inventory. */
-.about-hero{margin:4px 0 18px}
-.row.about-updates{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 14px;padding:12px 14px;margin:0 0 22px;border:1px solid var(--line);border-radius:9px}
-.about-update-copy{min-width:0;display:grid;gap:4px}
+/* About Aruni — compact 3 × 3 Bento component inventory. */
+#sectionContent[data-section=about] .about-hero{margin:0 0 16px;gap:3px}
+#sectionContent[data-section=about] .about-hero h2{font-size:20px;line-height:1.2}
+.row.about-updates{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 12px;padding:9px 12px;margin:0 0 18px;border:1px solid var(--line);border-radius:8px;min-height:50px}
+.about-update-copy{min-width:0;display:grid;gap:2px}
 .about-update-status{font:var(--type-settingsValue);overflow-wrap:anywhere}
 .about-updates[data-current=true] .about-update-status::before{content:'✓';color:#21864a;margin-right:8px}
 .about-update-time:empty{display:none}
-.about-updates progress{grid-column:1/-1;width:100%}
-.row.about-versions{padding:4px 0}
-.about-version-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;margin:0}
-.about-version-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;border-bottom:1px solid var(--line)}
+.about-updates progress{grid-column:1/-1;width:100%;margin:0}
+.about-components{margin:0 0 15px;container-type:inline-size}
+.about-components>h3{padding:0 0 7px;border:0}
+.row.about-versions{padding:0;min-height:0;border:0}
+.about-bento{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;align-items:stretch}
+.about-component-card{min-width:0;min-height:100px;border:1px solid var(--line);border-radius:7px;padding:9px 8px;display:flex;flex-direction:column;gap:4px}
+.about-component-card h4{display:flex;gap:6px;align-items:center;min-width:0;margin:0 0 2px;padding:0 0 5px;border-bottom:1px solid var(--line);font-size:12px;line-height:1.2;font-weight:600;overflow-wrap:anywhere}
+.about-component-card h4 svg{width:15px;height:15px;flex:none;color:var(--muted)}
+.about-version-list{display:grid;gap:3px;margin:0}
+.about-version-row{display:flex;align-items:baseline;justify-content:space-between;gap:6px;min-height:17px;font-size:11.5px;line-height:1.25}
 .about-version-row dt{min-width:0;overflow-wrap:anywhere}
-.about-version-row dd{margin:0;text-align:right;font:var(--type-settingsValue);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.about-project{margin-bottom:10px}
+.about-version-row dd{margin:0;text-align:right;font-size:inherit;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;flex-shrink:0;max-width:52%}
 .about-link{display:block;color:var(--accent);text-decoration:none;padding:9px 0;overflow-wrap:anywhere}
 .about-link:hover{text-decoration:underline}
-.about-footer{display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--muted);padding:10px 0}
-.about-footer strong{font:var(--type-settingsValue)}
-.about-license-link{border:0;background:transparent;color:var(--muted);font:var(--type-settingsCaption);padding:4px 8px;min-height:26px}
-@media(max-width:700px){.about-version-list{grid-template-columns:1fr}}
-@media(max-width:480px){.row.about-updates{grid-template-columns:1fr}}
-
-.about-vpn-link{align-self:flex-start;border:0;background:transparent;color:var(--accent);padding:4px 0;min-height:28px}
+.about-footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 0 0;color:var(--muted);font:var(--type-settingsCaption)}
+.about-footer>.about-link{display:inline-flex;align-items:center;gap:4px;padding:3px 0}
+.about-footer>.about-link svg{width:12px;height:12px}
+.about-footer strong{margin-left:auto;color:var(--text);font:var(--type-settingsValue);white-space:nowrap}
+.about-license-link{border:0;background:transparent;color:var(--muted);font:var(--type-settingsCaption);padding:3px 0;min-height:26px}
+.about-license-link:hover{color:var(--text);text-decoration:underline;background:transparent}
+@container(max-width:620px){.about-bento{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(max-width:400px){.about-bento{grid-template-columns:1fr}.about-component-card{min-height:0}}
+@media(max-width:480px){.row.about-updates{grid-template-columns:1fr}.about-footer strong{margin-left:0}}

@@ -550,22 +550,35 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
   }
   function renderFeatures(content){window.aruniFeatureGallery.render(content,{t,openSection,report,settings:{adblock:current.rules?.blocking?.enabled},openOverview:async()=>{await queue;await window.browserShell.setOverview(true);await requestClose();}});}
   function renderAboutVersions(){
-    const list=el('dl',undefined,'about-version-list');
-    const add=(name,value)=>{
-      const row=el('div',undefined,'about-version-row');
-      const version=el('dd',value||'—');row.append(el('dt',name),version);list.append(row);return version;
-    };
-    add('Aruni',state.update?.aruni);
-    add('Chromium',state.update?.chromium);
-    for(const [id,name] of [['xray','Xray Core'],['tsudoku','TSudoku']]){
-      const cell=add(name,t('Определение версии…','Reading version…'));
-      window.aruniComponents.status(id).then(result=>{
-        if(cell.isConnected)cell.textContent=result.installed||t('Не определена','Unknown');
-      }).catch(()=>{if(cell.isConnected)cell.textContent=t('Не определена','Unknown');});
+    const grid=el('div',undefined,'about-bento');
+    const bundled=new Map(bundledComponentVersions);
+    const aruni=state.update?.aruni;
+    const groups=[
+      ['Браузер','Browser','globe', [['Aruni',aruni],['Chromium',state.update?.chromium]]],
+      ['VPN','VPN','vpn', [['Xray Core',null,'xray'],['TSudoku',null,'tsudoku'],['VPN Host',aruni]]],
+      ['Блокировка рекламы','Ad blocking','privacy', [['Aruni Adblock'],['Adblock Engine']]],
+      ['Распознавание речи','Speech recognition','microphone', [['Whisper.cpp'],['Whisper Tiny']]],
+      ['Перевод','Translation','translation', [['Bergamot Translator'],['Bergamot WASM'],['tinyld'],['VOT',bundled.get('Voice Over Translation')]]],
+      ['QR-коды','QR codes','qr', [['qrcode-generator'],['ZXing-WASM']]],
+      ['Распознавание текста','Text recognition','scan', [['Tesseract.js'],['Tesseract.js Core'],['Tesseract Data EN',bundled.get('Tesseract data (EN)')],['Tesseract Data RU',bundled.get('Tesseract data (RU)')]]],
+      ['Режим чтения','Reader mode','reading', [['Readability',bundled.get('Readability')?.replace(/^SHA-256\s+/,'')]]],
+      ['Системные компоненты','System components','general', [['MCP Bridge',aruni],['Update Core','2.0'],['Connect Installer Core']]]
+    ];
+    for(const [ru,en,symbol,items] of groups){
+      const card=el('section',undefined,'about-component-card');
+      const heading=el('h4');heading.append(icon(symbol),el('span',t(ru,en)));
+      const list=el('dl',undefined,'about-version-list');
+      for(const [name,value=bundled.get(name),id] of items){
+        const row=el('div',undefined,'about-version-row');
+        const version=el('dd',id?t('Определение…','Reading…'):value||'—');
+        row.append(el('dt',name),version);list.append(row);
+        if(id)window.aruniComponents.status(id).then(result=>{
+          if(version.isConnected)version.textContent=result.installed?.replace(/^v(?=\d)/i,'')||t('Не определена','Unknown');
+        }).catch(()=>{if(version.isConnected)version.textContent=t('Не определена','Unknown');});
+      }
+      card.append(heading,list);grid.append(card);
     }
-    for(const [name,value] of bundledComponentVersions)add(name,value);
-    for(const name of ['VPN Host','MCP Bridge','Update Core'])add(name,t('В составе Aruni','Bundled with Aruni'));
-    return list;
+    return grid;
   }
   function aboutLink(label,url){
     const link=el('a',label,'about-link');link.href=url;
@@ -588,13 +601,13 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
     });
   }
   function renderAboutProject(content){
-    const card=el('article',undefined,'card about-project');card.append(el('h3',t('О проекте','About the project')));
-    const row=el('div',undefined,'row');row.append(aboutLink('GitHub','https://github.com/sanderstripa/aruni'));card.append(row);
-    const footer=el('footer',undefined,'about-footer');footer.append(el('strong','by Connect'),button(t('Лицензионная информация','License information'),aboutLicenses,'about-license-link'));
-    content.append(card,footer);
+    const footer=el('footer',undefined,'about-footer');
+    const github=aboutLink('GitHub','https://github.com/sanderstripa/aruni');github.append(icon('open'));
+    footer.append(el('span',t('О проекте','About the project')),github,button(t('Лицензионная информация','License information'),aboutLicenses,'about-license-link'),el('strong','by Connect'));
+    content.append(footer);
   }
-  function renderSection(){interfacePreview=null;const content=$('sectionContent');content.replaceChildren();const s=sections.find(x=>x.id===section);if(!s)return;const h=el('header',undefined,'section-heading');const words=el('div');words.append(el('p',t(s.hint,s.enHint)));h.append(icon(s.id),words);if(section==='about'){
-      const logo=el('img');logo.src='aruni-icon-new.png';logo.width=76;logo.height=76;logo.alt='';
+  function renderSection(){interfacePreview=null;const content=$('sectionContent');content.replaceChildren();content.dataset.section=section;const s=sections.find(x=>x.id===section);if(!s)return;const h=el('header',undefined,'section-heading');const words=el('div');words.append(el('p',t(s.hint,s.enHint)));h.append(icon(s.id),words);if(section==='about'){
+      const logo=el('img');logo.src='aruni-icon-new.png';logo.width=60;logo.height=60;logo.alt='';
       h.classList.add('about-hero');
       h.replaceChildren(logo,el('h2','Aruni'));
       h.append(el('p','Developer Preview'));
@@ -633,7 +646,7 @@ for(const kind of ['startup','newTab','home']){const n=$('control-settings-'+kin
           renderExtensionPins(pins);
           card.append(n);requestAnimationFrame(()=>placeExtensions());continue;
         }
-        if(r.key==='defaultBrowser')text.append(el('small',t(state.capabilities?.defaultBrowser?'Aruni используется как браузер по умолчанию':'Aruni не является браузером по умолчанию',state.capabilities?.defaultBrowser?'Aruni is the default browser':'Aruni is not the default browser')));if(r.type==='vpnProfiles'){text.remove();n.classList.add('long');const host=el('div',undefined,'vpn-profile-manager');n.append(host);window.aruniVpnSettings.render(host);}else if(r.type==='mcpPanel'){text.remove();n.classList.add('long');const host=el('div',undefined,'mcp-panel');n.append(host);window.aruniMcpSettings.render(host);}else if(r.type==='mcpAllowlist'){text.remove();n.classList.add('long');const host=el('div',undefined,'mcp-panel');n.append(host);window.aruniMcpSettings.renderAllowlist(host);}else if(r.type==='mcpAudit'){text.remove();n.classList.add('long');const host=el('div',undefined,'mcp-panel');n.append(host);window.aruniMcpSettings.renderAudit(host);}else if(r.type==='components'){text.remove();n.classList.add('long');const host=el('div',undefined,'component-manager');n.append(host);window.aruniComponents.render(host);}else if(r.type==='action'){if(r.key==='versions'){n.classList.add('long','about-versions');n.replaceChildren(renderAboutVersions(),button(t('Управление компонентами VPN','Manage VPN components'),()=>openSection('vpn','settings-vpnComponents'),'about-vpn-link'));}else n.append(button(r.key==='defaultBrowser'?t(state.capabilities?.defaultBrowser?'Настройки Windows':'Сделать основным',state.capabilities?.defaultBrowser?'Windows settings':'Make default'):t('Открыть','Open'),()=>runAction(r.key)));}
+        if(r.key==='defaultBrowser')text.append(el('small',t(state.capabilities?.defaultBrowser?'Aruni используется как браузер по умолчанию':'Aruni не является браузером по умолчанию',state.capabilities?.defaultBrowser?'Aruni is the default browser':'Aruni is not the default browser')));if(r.type==='vpnProfiles'){text.remove();n.classList.add('long');const host=el('div',undefined,'vpn-profile-manager');n.append(host);window.aruniVpnSettings.render(host);}else if(r.type==='mcpPanel'){text.remove();n.classList.add('long');const host=el('div',undefined,'mcp-panel');n.append(host);window.aruniMcpSettings.render(host);}else if(r.type==='mcpAllowlist'){text.remove();n.classList.add('long');const host=el('div',undefined,'mcp-panel');n.append(host);window.aruniMcpSettings.renderAllowlist(host);}else if(r.type==='mcpAudit'){text.remove();n.classList.add('long');const host=el('div',undefined,'mcp-panel');n.append(host);window.aruniMcpSettings.renderAudit(host);}else if(r.type==='components'){text.remove();n.classList.add('long');const host=el('div',undefined,'component-manager');n.append(host);window.aruniComponents.render(host);}else if(r.type==='action'){if(r.key==='versions'){n.classList.add('long','about-versions');card.classList.add('about-components');n.replaceChildren(renderAboutVersions());}else n.append(button(r.key==='defaultBrowser'?t(state.capabilities?.defaultBrowser?'Настройки Windows':'Сделать основным',state.capabilities?.defaultBrowser?'Windows settings':'Make default'):t('Открыть','Open'),()=>runAction(r.key)));}
         else if(r.type==='segments'){const box=el('div',undefined,'segments');box.setAttribute('role','radiogroup');box.setAttribute('aria-label',t(r.ru,r.en));for(const o of r.options){const label=el('label'),input=el('input');input.type='radio';input.name=r.store+'-'+r.key;input.value=o.value;input.checked=get(r)===o.value;input.onchange=()=>{const kind={startupPage:'startup',newTabMode:'newTab',homeMode:'home'}[r.key];if(kind&&input.value!=='custom')$('control-settings-'+kind+'Url').querySelector('input').removeAttribute('data-custom-mode');if(kind&&input.value==='custom'&&!current.settings[kind+'Url']){const target=$('control-settings-'+kind+'Url');target.hidden=false;const field=target.querySelector('input');field.disabled=false;field.dataset.customMode=kind+'Mode';field.focus();return;}set(r,o.value);};label.append(input,el('span',t(o.ru,o.en)));box.append(label);}n.append(box);}
         else{const input=el(r.type==='select'?'select':r.type==='textarea'?'textarea':'input');input.id=r.store==='settings'?r.key:r.store+'-'+r.key;input.setAttribute('aria-label',t(r.ru,r.en));if(r.type==='select'){for(const o of (r.store==='reader'&&r.key==='font'&&current.readerFonts?current.readerFonts.map(f=>opt(f.id,f.label)):r.options))input.append(new Option(t(o.ru,o.en),o.value));if(r.store==='reader'&&r.key==='size'&&!r.options.some(o=>o.value===get(r)))input.append(new Option(String(get(r)),get(r)));input.value=get(r);}else{if(r.type!=='textarea')input.type=r.type==='toggle'?'checkbox':r.type==='url'?'url':'text';if(r.type==='toggle')input.checked=get(r)!==false;else input.value=get(r)||'';if(r.type==='url')input.placeholder='google.com';if(r.key==='downloadPath'){input.placeholder=t('Папка загрузок Windows','Windows downloads folder');input.title=input.value;}}
           input.onchange=()=>{if(r.key.endsWith('Mode')&&['startupMode','newTabMode','homeMode'].includes(r.key)&&input.value==='custom'&&!current.settings[r.key.replace('Mode','Url')]){const target=$('control-settings-'+r.key.replace('Mode','Url'));target.hidden=false;const field=target.querySelector('input');field.disabled=false;field.dataset.customMode=r.key;field.focus();return;}set(r,r.type==='toggle'?input.checked:input.value);};if(['text','url','textarea'].includes(r.type))input.onkeydown=e=>{if(e.key==='Enter'&&r.type!=='textarea'){e.preventDefault();input.blur();}};if(r.store==='settings'&&r.type==='toggle')input.dataset.setting=r.key;n.append(input);if(r.key==='homeWeatherCity')attachCities(input,n,r);}

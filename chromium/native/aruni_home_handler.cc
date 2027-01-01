@@ -43,6 +43,7 @@
 #include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/prefs/pref_service.h"
+#include "components/sessions/content/session_tab_helper.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/url_formatter/url_fixer.h"
@@ -82,6 +83,7 @@ constexpr auto kAruniWeatherTraffic = net::DefineNetworkTrafficAnnotation(
 base::DictValue HomeSnapshot(Profile& profile) {
   auto values = profile.GetPrefs()->GetDict(kSettingsPref).Clone();
   if (values.empty()) values = profile.GetPrefs()->GetDict("soulu.settings").Clone();
+  values.Remove("featuresSettingsRequest");
   values.Set("incognito", profile.IsOffTheRecord());
   const auto* theme = values.FindString("theme");
   const bool system_dark =
@@ -240,6 +242,26 @@ class AruniHomeHandler : public content::WebUIMessageHandler,
     };
     if (action == "home.get") {
       ResolveJavascriptCallback(id, base::Value(HomeSnapshot(profile)));
+    } else if (action == "home.features.settings") {
+      auto* contents = web_ui()->GetWebContents();
+      const auto& url = contents->GetLastCommittedURL();
+      const std::string section = payload.is_string() ? payload.GetString() : "";
+      static const std::set<std::string> sections = {"features", "vpn", "privacy",
+          "history", "translation", "reading", "interface", "mcp", "extensions"};
+      if (profile.IsOffTheRecord() || url.path() != "/aruni/features.html" ||
+          !sections.contains(section)) {
+        fail("Invalid features settings destination");
+        return;
+      }
+      base::DictValue request;
+      request.Set("section", section);
+      request.Set("tab", sessions::SessionTabHelper::IdForTab(contents).id());
+      request.Set("token", base::NumberToString(base::Time::Now().ToDeltaSinceWindowsEpoch().InMicroseconds()));
+      {
+        ScopedDictPrefUpdate update(profile.GetPrefs(), kSettingsPref);
+        update->Set("featuresSettingsRequest", std::move(request));
+      }
+      ResolveJavascriptCallback(id, base::Value());
     } else if (action == "home.ready") {
       ResolveJavascriptCallback(id, base::Value());
     } else if (action == "home.weather") {

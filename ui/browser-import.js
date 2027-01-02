@@ -51,12 +51,28 @@
       srcPane.append(el('h4',L('Из файла','From a file')));
       for(const [kind,ru,en,fru,fen,ic] of fileKinds){const f=files[kind];srcPane.append(item(L(ru,en),f?f.name:L(fru,fen),source?.kind===kind,()=>pickFile(kind,true),fileIcon(ic)));}
     }
+    function importSwitch(key,checked,disabled){
+      const label=el('label',undefined,'imp2-switch');
+      const input=el('input');
+      input.type='checkbox';
+      input.setAttribute('role','switch');
+      input.setAttribute('aria-label',L(...names[key]));
+      input.checked=checked;
+      input.disabled=disabled;
+      input.onchange=()=>{toggles[key]=input.checked;renderFooter();};
+      const track=el('span',undefined,'imp2-switch-track');
+      track.setAttribute('aria-hidden','true');
+      track.append(el('span',undefined,'imp2-switch-thumb'));
+      label.append(input,track);
+      return label;
+    }
     function row(key,{count,status,reason}={}){
       const available=status==='available';
       const r=el('div',undefined,'row'+(available?'':' off'));const copy=el('span');copy.append(el('b',L(...names[key])));
       copy.append(el('small',available?L(...hints[key]):reasonText(key,status,reason)));r.append(copy);
       if(Number.isInteger(count))r.append(el('span',fmt(count),'cnt'));
-      const input=el('input');input.type='checkbox';input.setAttribute('role','switch');input.setAttribute('aria-label',L(...names[key]));input.disabled=!available||phase!=='form';input.checked=available&&!!toggles[key];input.onchange=()=>{toggles[key]=input.checked;renderFooter();};r.append(input);return r;
+      r.append(importSwitch(key,available&&!!toggles[key],!available||phase!=='form'));
+      return r;
     }
     function reasonText(key,status,reason){
       if(status==='not_found')return L('В этом профиле нет таких данных','Nothing to import in this profile');
@@ -75,7 +91,7 @@
       if(caps.passwords){
         if(caps.passwords.status==='available')mainPane.append(row('passwords',caps.passwords));
         else if(!source.kind){const r=el('div',undefined,'row imp2-pw'+(csv?'':' off'));const copy=el('span');copy.append(el('b',L(...names.passwords)));
-          if(csv){const chip=el('span',undefined,'imp2-chip');chip.append(svg('file'),document.createTextNode(csv.name));const x=button('×',wrap(()=>{csv=null;renderAll();}),'imp2-chip-x');x.setAttribute('aria-label',L('Убрать файл','Remove file'));chip.append(x);const small=el('small');small.append(chip,document.createTextNode(' '+L('Пароли в CSV хранятся открытым текстом; файл не удаляется.','A CSV stores passwords as plain text; the file is kept.')));copy.append(small);r.append(copy);const input=el('input');input.type='checkbox';input.setAttribute('role','switch');input.checked=!!toggles.passwords;input.disabled=phase!=='form';input.onchange=()=>{toggles.passwords=input.checked;renderFooter();};r.append(input);}
+          if(csv){const chip=el('span',undefined,'imp2-chip');chip.append(svg('file'),document.createTextNode(csv.name));const x=button('×',wrap(()=>{csv=null;renderAll();}),'imp2-chip-x');x.setAttribute('aria-label',L('Убрать файл','Remove file'));chip.append(x);const small=el('small');small.append(chip,document.createTextNode(' '+L('Пароли в CSV хранятся открытым текстом; файл не удаляется.','A CSV stores passwords as plain text; the file is kept.')));copy.append(small);r.append(copy);r.append(importSwitch('passwords',!!toggles.passwords,phase!=='form'));}
           else{copy.append(el('small',L(source.browser?source.browser+' защищает пароли — их можно перенести только из CSV-экспорта':'Пароли переносятся из CSV-экспорта',source.browser?source.browser+' protects passwords — import them from a CSV export':'Passwords come from a CSV export')));r.append(copy,button(L('Выбрать CSV…','Choose CSV…'),wrap(()=>pickFile('passwords',false)),''));}
           mainPane.append(r);}
       }

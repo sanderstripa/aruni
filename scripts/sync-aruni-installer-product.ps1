@@ -18,6 +18,7 @@ $marker='/* Aruni release branding */'
 $previous=$theme.IndexOf($marker,[StringComparison]::Ordinal)
 if($previous -ge 0){$theme=$theme.Substring(0,$previous)}
 Set-Content -LiteralPath $themePath -Encoding utf8NoBOM -NoNewline -Value ($theme.TrimEnd()+"`n`n$marker`n"+$branding)
+Copy-Item -LiteralPath (Join-Path $repo 'ui/aruni-icon-new.png') -Destination (Join-Path $CoreRoot 'core/web/assets/aruni-brand.png') -Force
 & (Join-Path $PSScriptRoot 'installer-online/sync.ps1') -CoreRoot $CoreRoot
 $reviewPath=Join-Path $CoreRoot 'ui-review.cjs'
 if(Test-Path -LiteralPath $reviewPath){

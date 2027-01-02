@@ -18,6 +18,12 @@ entry := "web/index.html"
 			}
 			raw, _ := assets.ReadFile(entry)
 '@ 'web/aruni-online.html'
+Insert-Overlay 'core/host_windows.go' 'icon, _ := assets.ReadFile("web/assets/icon.png")' @'
+icon, _ := assets.ReadFile("web/assets/icon.png")
+	if h.config.ID == "aruni" || h.config.ID == "aruni-online" {
+		icon, _ = assets.ReadFile("web/assets/aruni-brand.png")
+	}
+'@ 'web/assets/aruni-brand.png'
 Insert-Overlay 'cmd/aruni/main_windows.go' 'a := aruni.New()' @'
 a := aruni.New()
 	if len(os.Args) > 1 && os.Args[1] == "--online-install" {

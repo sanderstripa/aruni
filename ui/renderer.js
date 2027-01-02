@@ -433,7 +433,9 @@ function drawDownloadRows(items){
   const fragment=document.createDocumentFragment();
   if(!items.length){
     const empty=document.createElement("div");empty.className="download-empty";
-    empty.append(downloadIcon("empty"),downloadText("strong",tr("emptyDownloads")));
+    const badge=document.createElement("span");badge.className="download-empty-icon";
+    badge.append(downloadIcon("empty"));
+    empty.append(badge,downloadText("strong",tr("emptyDownloads")),downloadText("span",tr("downloadHint")));
     fragment.append(empty);
   }
   for(const item of items){

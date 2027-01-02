@@ -61,7 +61,6 @@ body .aruni-bookmarks-sidebar {
 body .aruni-bookmarks-sidebar[hidden] { display: none; }
 .aruni-bookmarks-sidebar[inert] { pointer-events: none; }
 .aruni-bookmarks-sidebar > .bookmark-actions,
-.aruni-bookmarks-sidebar .bookmark-action-menu[hidden],
 .aruni-bookmarks-sidebar > .bookmark-status:empty { display: none; }
 .aruni-bookmarks-sidebar .bookmarks-heading-compact {
   position: relative;
@@ -127,8 +126,7 @@ body .aruni-bookmarks-sidebar > .navigation-search {
 .bookmark-item[aria-expanded="true"] .bookmark-disclosure svg { transform: rotate(90deg); }
 .bookmark-icon .bookmark-folder-open { fill: color-mix(in srgb, currentColor 14%, transparent); }
 .aruni-bookmarks-sidebar .bookmark-item[aria-current=page],
-.bookmark-sections button[aria-pressed=true],
-.bookmark-action-menu button[aria-pressed=true] {
+.bookmark-sections button[aria-pressed=true] {
   background: var(--blue-soft);
   color: var(--blue);
 }
@@ -160,32 +158,6 @@ body .aruni-bookmarks-sidebar > .navigation-search {
   margin: 0;
   padding: 4px 10px;
   font-size: 12px;
-  overflow-wrap: anywhere;
-}
-.bookmark-action-menu {
-  position: absolute;
-  z-index: 2;
-  inset: calc(100% - 4px) 5px auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1px;
-  max-height: calc(100vh - 54px);
-  overflow: auto;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--solid);
-  box-shadow: 0 5px 16px var(--shadow);
-}
-.aruni-bookmarks-sidebar .bookmark-action-menu .nav-action {
-  width: 100%;
-  min-width: 0;
-  height: auto;
-  min-height: 30px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  white-space: normal;
-  font: var(--type-menu);
   overflow-wrap: anywhere;
 }
 .aruni-bookmarks-sidebar :focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }

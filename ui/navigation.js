@@ -81,7 +81,6 @@
       if(epoch!==menuEpoch)return;
     }
     if(nativeBookmarks){
-      closeActions(false);
       if(menu.contains(document.activeElement)){
         [...document.querySelectorAll('#sidebarButton,#compactSidebarButton')].find(b=>b.getClientRects().length)?.focus({preventScroll:true});
       }
@@ -292,10 +291,14 @@
   function renderLegacyMenu(){if(pane==='import')return;contents.replaceChildren();if(parent){const current=rows.find(r=>r.id===parent);if(!current){parent=0;return renderLegacyMenu();}contents.append(button('‹ '+current.title,()=>{parent=current.parentId||0;renderMenu();}));}const matches=query?rows.filter(r=>(r.title+' '+(r.url||'')).toLocaleLowerCase().includes(query.toLocaleLowerCase())):children(parent);for(const r of matches){const line=el('div','bookmark-line');line.append(item(r));if(manage){line.append(button('Изменить',()=>edit(r)));}contents.append(line);}if(!matches.length)contents.append(el('p','','Закладок пока нет'));}
   let section='bookmarks',sort='manual',menuSignature='',reading=[],readingEpoch=0;
   const expanded=new Set(), t=(ru,en)=>state.settings?.language==='en'?en:ru;
-  let more, plus, popup, tabs, bookmarkTab, readingTab, settingsAction, status;
+  let more, plus, tabs, bookmarkTab, readingTab, status;
+  let actionsOpen=false, statusTimer;
   function report(error){
-    if(status&&!menu.inert)status.textContent=error.message;
-    else alert(error.message);
+    console.warn('Bookmarks or reading list action failed',error);
+    if(!status||menu.inert)return;
+    status.textContent=t('Не удалось выполнить действие. Повторите попытку.','Could not complete the action. Try again.');
+    clearTimeout(statusTimer);
+    statusTimer=setTimeout(()=>{status.textContent='';},4500);
   }
   let sidebarAnimations=[], lastMotion=-1;
   function clearSidebarMotion(){
@@ -321,7 +324,6 @@
     menu.inert=!open;
     menu.setAttribute('aria-hidden',String(!open));
     menu.hidden=!open&&!menuPrewarm&&!sidebarAnimations.length&&!(moving&&motion.duration&&motion.open===open);
-    if(!open)closeActions(false);
     if(!moving||!motion.duration||motion.open!==open){
       if(moving)requestAnimationFrame(updateBarOverflow);
       return;
@@ -365,42 +367,48 @@
     if(window.aruniOpenSettingsSurface)return window.aruniOpenSettingsSurface('interface','bookmarkSettings');
     return api.openSettingsWindow('interface');
   }
-  function closeActions(focus=true){
-    if(!popup||popup.hidden)return;
-    popup.hidden=true;
-    more.setAttribute('aria-expanded','false');
-    if(focus)more.focus({preventScroll:true});
-  }
-  function action(ru,en,run){
-    return button(t(ru,en),async()=>{closeActions();await run();});
-  }
-  function showActions(sorting=false){
-    const sortAction=action('Сортировка ›','Sort ›',()=>showActions(true));
-    const list=sorting?[
-      action('‹ Все действия','‹ All actions',()=>showActions()),
-      ...[['manual','Вручную','Manually'],['title','По названию','By title'],['date','По дате добавления','By date added']].map(([value,ru,en])=>{
-        const b=action(ru,en,()=>{sort=value;renderMenu();});
-        b.setAttribute('aria-pressed',String(sort===value));
-        return b;
-      })
-    ]:[
-      action('Создать папку','New folder',()=>{section='bookmarks';pane='list';renderMenu();return folder();}),
-      action('Управление закладками','Manage bookmarks',()=>api.manageBookmarks()),
-      action('Все закладки','All bookmarks',showAllBookmarks),
-      action('Импортировать закладки…','Import bookmarks…',()=>openBookmarkImport()),
-      action('Экспортировать закладки…','Export bookmarks…',()=>api.exportBookmarks()),
-      sortAction,
-      settingsAction=action('Настройки закладок','Bookmark settings',openBookmarkSettings)
+  async function showActions(){
+    if(actionsOpen)return;
+    const actions=[
+      ['Создать папку','New folder',()=>{section='bookmarks';pane='list';renderMenu();return folder();}],
+      ['Управление закладками','Manage bookmarks',()=>api.manageBookmarks()],
+      ['Все закладки','All bookmarks',showAllBookmarks],
+      ['Импортировать закладки…','Import bookmarks…',openBookmarkImport],
+      ['Экспортировать закладки…','Export bookmarks…',()=>api.exportBookmarks()],
+      ['Сортировка','Sort',null],
+      ['Настройки закладок','Bookmark settings',openBookmarkSettings]
     ];
-    if(!sorting)settingsAction.id='bookmarkSettingsAction';
-    popup.replaceChildren(...list);
-    popup.hidden=false;
+    const order=[
+      ['manual','Вручную','Manually'],
+      ['title','По названию','By title'],
+      ['date','По дате добавления','By date added']
+    ];
+    const items=actions.map(([ru,en,run],index)=>run
+      ? {command:index+1,label:t(ru,en)}
+      : {label:t(ru,en),children:order.map(([value,ru,en],index)=>({
+          command:actions.length+index+1,label:t(ru,en),type:'radio',checked:sort===value
+        }))});
+    const anchor=more.getBoundingClientRect();
+    actionsOpen=true;
     more.setAttribute('aria-expanded','true');
-    list[0].focus();
+    let command;
+    try{
+      command=await api.showMenu(items,anchor.left,anchor.bottom);
+    }finally{
+      actionsOpen=false;
+      more.setAttribute('aria-expanded','false');
+    }
+    const selectedSort=order[command-actions.length-1];
+    if(selectedSort){
+      sort=selectedSort[0];
+      renderMenu();
+    }else{
+      await actions[command-1]?.[2]?.();
+    }
   }
-  function openBookmarkImport(){
+  async function openBookmarkImport(){
     // Import 3.0: bookmarks files go through the native import dialog.
-    closeMenu();
+    await closeMenu();
     const open=window.aruniOpenSettingsSurface;
     return open?open('profiles','importHtml'):api.openSettingsWindow('import');
   }
@@ -415,21 +423,12 @@
     });
     plus.classList.add('bookmark-header-button');
     plus.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10"/></svg>';
-    more=button('⋯',()=>popup.hidden?showActions():closeActions());
+    more=button('⋯',()=>showActions().catch(report));
     more.classList.add('bookmark-header-button');
     more.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h.01M8 8h.01M13 8h.01" stroke-width="2.4"/></svg>';
     more.setAttribute('aria-expanded','false');
-    popup=el('div','bookmark-action-menu');
-    popup.hidden=true;
-    popup.onkeydown=e=>{
-      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeActions();return;}
-      if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
-      e.preventDefault();
-      const items=[...popup.children],index=items.indexOf(document.activeElement);
-      const next=e.key==='Home'?0:e.key==='End'?items.length-1:(index+(e.key==='ArrowDown'?1:items.length-1))%items.length;
-      items[next].focus();
-    };
-    menuHeading.append(plus,more,popup);
+    more.setAttribute('aria-haspopup','menu');
+    menuHeading.append(plus,more);
     status=el('p','bookmark-status');
     status.setAttribute('role','status');
     tabs=el('nav','bookmark-sections');
@@ -445,10 +444,6 @@
       if(motion.open)renderMenu();
     });
     api.onReadingListChanged(()=>{if(section==='reading'&&!menu.inert)refreshReading().catch(report);});
-    document.addEventListener('pointerdown',e=>{if(!menuHeading.contains(e.target))closeActions(false);});
-    menu.addEventListener('focusout',e=>{
-      if(!menuHeading.contains(e.relatedTarget))closeActions(false);
-    });
     contents.onkeydown=e=>{
       const row=e.target.closest('.bookmark-item');
       if(!row)return;

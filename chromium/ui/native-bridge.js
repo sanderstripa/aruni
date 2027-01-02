@@ -37,6 +37,7 @@
         data.action === 'browser.import.file' || data.action === 'browser.import.portable';
     const waitsForAuthentication = data.action === 'browser.passwords.reveal' ||
         data.action === 'browser.passwords.copy';
+    const waitsForMenuSelection = data.action === 'browser.menu.show';
     const waitsForImport = data.action === 'browser.import.run';
     let timeoutMs = ['browser.translate.model', 'browser.adblock.update'].includes(data.action) ? 125000 : 15000;
     if (data.action === 'browser.settings.service') {
@@ -44,7 +45,7 @@
       if (data.payload === 'download') timeoutMs = 20 * 60 * 1000;
       if (data.payload === 'check' || data.payload === 'install') timeoutMs = 60 * 1000;
     }
-    const timeout = usesFilePicker || waitsForAuthentication || waitsForImport ? null : setTimeout(() => {
+    const timeout = usesFilePicker || waitsForAuthentication || waitsForImport || waitsForMenuSelection ? null : setTimeout(() => {
       pending.delete(id);
       onFailure?.(408, 'Native Chromium request timed out');
     }, timeoutMs);

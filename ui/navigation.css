@@ -79,7 +79,7 @@ body[data-layout=classic] .bookmarks-menu{top:var(--geometry-classic-toolbar)}bo
 
 body .downloads-panel {
   width: min(350px, 72vw);
-  background: var(--solid);
+  background: var(--panel);
   transition: none;
 }
 .download-actions button {
@@ -115,15 +115,20 @@ body .downloads-panel {
 .bookmark-context .nav-action{font:var(--type-menu);min-height:30px;padding:6px 10px}
 .bookmark-context{padding:5px;border-radius:10px}
 
-.downloads-panel .panel-heading{min-height:44px;padding:8px 12px;border-bottom:1px solid var(--line);font:var(--type-compactControl)}
+.downloads-panel .panel-heading{min-height:48px;padding:8px 12px 8px 16px;border-bottom:1px solid var(--line)}
+#closeDownloads.aruni-close{--aruni-close-size:30px}
+#closeDownloads.aruni-close::before,#closeDownloads.aruni-close::after{content:none}
+#closeDownloads.aruni-close>svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .downloads-panel .panel-heading strong{font:var(--type-compactControl)}
-.downloads-panel #downloadsList{padding:4px 8px;overflow:auto;min-height:0}
-.downloads-panel .download-row{padding:6px;border-bottom:1px solid var(--line);border-radius:0}
+.downloads-panel #downloadsList{display:grid;align-content:start;gap:6px;padding:10px;overflow:auto;min-height:0}
+.downloads-panel .download-row{margin:0;padding:7px 8px;border:1px solid var(--line);border-radius:10px;background:var(--solid)}
 .download-copy{display:grid;min-width:0;gap:3px}
 .download-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--type-compactControl)}
 .download-copy small{color:var(--muted);font:var(--type-caption)}
 .download-copy progress{width:100%;height:4px;accent-color:var(--blue)}
 .download-icon{width:28px;height:28px;display:grid;place-items:center;border-radius:7px;background:var(--soft);color:var(--muted)}
-.download-empty{display:grid;justify-items:center;gap:8px;padding:30px 12px;color:var(--muted);font:var(--type-compact)}
-.download-empty svg{width:22px;height:22px}
+.download-empty{display:grid;justify-items:center;gap:6px;padding:44px 12px;color:var(--muted);text-align:center;font:var(--type-caption)}
+.download-empty strong{color:inherit;font:var(--type-compactControl)}
+.download-empty-icon{display:grid;place-items:center;width:44px;height:44px;margin-bottom:4px;border:1px solid var(--line);border-radius:50%;background:var(--solid)}
+.download-empty svg{width:20px;height:20px}
 #downloadsMessage{margin:8px 12px;color:var(--muted);font:var(--type-caption)}

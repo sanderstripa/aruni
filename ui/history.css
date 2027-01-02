@@ -6,7 +6,8 @@
 /* Keep both modal actions reachable even at high DPI in a small window. */
 dialog{overflow:hidden}#clearForm{display:flex;flex-direction:column;max-height:calc(100vh - 90px)}.dialog-body{overflow:auto;min-height:0;padding:2px 5px 2px 2px;margin:-2px -5px -2px -2px}footer{flex-shrink:0}@media(max-width:650px){#clearForm{max-height:calc(100vh - 74px)}}
 
-.row-actions button,.row-actions button.aruni-close{display:grid;place-items:center;width:34px;height:34px;min-width:34px;min-height:34px;padding:0;border-radius:50%}
+.row-actions button,.row-actions button.aruni-close:not(.window-close){display:grid;place-items:center;width:34px;height:34px;min-width:34px;min-height:34px;padding:0;border-radius:50%}
+.row-actions button:hover,.row-actions button.aruni-close:not(.window-close):hover{background:var(--surface);color:var(--text)}
 .row-actions button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 
 #closeClear{position:absolute;inset:12px 12px auto auto;z-index:1}.dialog-heading{padding-inline-end:28px}.tools>.aruni-select{max-width:220px}.range-label>.aruni-select{max-width:65%}

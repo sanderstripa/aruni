@@ -27,8 +27,9 @@ if ($executableVersion.ProductVersion -cne "$version Developer Preview") {
 }
 $pin = Get-Content -LiteralPath (Join-Path $repo 'installer-core.json') -Raw | ConvertFrom-Json
 $output = Join-Path $OutputDirectory "Aruni-$version-Preview-Release-x64.exe"
+$online = Join-Path $OutputDirectory "Aruni-$version-Online-Setup-x64.exe"
 $payload = Join-Path $OutputDirectory "Aruni-$version-Update-x64.zip"
-if ((Test-Path -LiteralPath $output) -or (Test-Path -LiteralPath $payload)) {
+if ((Test-Path -LiteralPath $output) -or (Test-Path -LiteralPath $payload) -or (Test-Path -LiteralPath $online)) {
   throw 'The selected output directory already contains an Aruni installer or payload'
 }
 & $Go build -trimpath -ldflags '-s -w -H=windowsgui' -o (Join-Path $chromeBin 'aruni-settings.exe') (Join-Path $PSScriptRoot 'service/main.go')
@@ -51,10 +52,10 @@ if ($InstallerCheckout) {
   $revision = (& git -C $InstallerCheckout rev-parse HEAD).Trim()
   if ($LASTEXITCODE -ne 0 -or $revision -cne $pin.commit) { throw 'Installer checkout does not match the pinned revision' }
 }
-& (Join-Path $repo 'scripts/build-connect-installer.ps1') -PayloadPath $payload -Version $version -OutFile $output -CoreRoot $coreRoot -Go $Go -TestUI:$TestUI
+& (Join-Path $repo 'scripts/build-connect-installer.ps1') -PayloadPath $payload -Version $version -OutFile $output -CoreRoot $coreRoot -Go $Go -TestUI:$TestUI -BuildOnline
 if ($LASTEXITCODE -ne 0) { throw 'Could not build the Aruni installer' }
 if (!(Test-Path -LiteralPath $output -PathType Leaf)) { throw 'The installer build produced no executable' }
-& (Join-Path $repo 'scripts/write-sha256sums.ps1') -Directory $OutputDirectory -Files @($output, $payload)
+& (Join-Path $repo 'scripts/write-sha256sums.ps1') -Directory $OutputDirectory -Files @($output, $payload, $online)
 if ($LASTEXITCODE -ne 0) { throw 'Could not write installer SHA256SUMS' }
 Copy-Item -LiteralPath (Join-Path $OutputDirectory 'SHA256SUMS') -Destination (Join-Path $OutputDirectory 'SHA256SUMS.txt')
 Get-FileHash -LiteralPath $output -Algorithm SHA256

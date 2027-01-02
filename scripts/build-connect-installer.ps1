@@ -3,7 +3,7 @@ param(
  [string]$Version,
  [Parameter(Mandatory=$true)][string]$OutFile,
  [string]$ExtensionPath,[string]$ExpectedExecutable,[string]$CoreRoot,[string]$Go='go',
- [switch]$TestUI
+ [switch]$TestUI,[switch]$BuildOnline
 )
 $ErrorActionPreference='Stop'
 $repo=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -51,4 +51,16 @@ if($TestUI){
  $review=Join-Path $repo '.tmp/installer-review'
  & (Join-Path $core 'test-ui.ps1') -OutputDirectory $review
  if($LASTEXITCODE){throw 'Shared installer UI checks failed'}
+}
+
+if($BuildOnline){
+ $onlineOutput=Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($OutFile))) "Aruni-$Version-Online-Setup-x64.exe"
+ Push-Location $core
+ try {
+  & $Go test ./cmd/aruni-online
+  if($LASTEXITCODE){throw 'Online installer tests failed'}
+  Copy-Item -LiteralPath 'cmd/aruni/resources_windows_amd64.syso' -Destination 'cmd/aruni-online/resources_windows_amd64.syso' -Force
+  & $Go build -tags production -trimpath -buildvcs=false -ldflags '-s -w -H windowsgui' -o $onlineOutput ./cmd/aruni-online
+  if($LASTEXITCODE){throw 'Online installer build failed'}
+ } finally { Pop-Location }
 }

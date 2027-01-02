@@ -1,0 +1,24 @@
+//go:build windows
+
+package aruni
+
+import (
+	"fmt"
+
+	"golang.org/x/sys/windows"
+)
+
+func lockInstallation() (func(), error) {
+	name, err := windows.UTF16PtrFromString("Local\\SanderStripa.UpdateCore.Aruni")
+	if err != nil {
+		return nil, err
+	}
+	mutex, err := windows.CreateMutex(nil, false, name)
+	if err != nil {
+		if mutex != 0 {
+			windows.CloseHandle(mutex)
+		}
+		return nil, fmt.Errorf("cannot start simultaneous Aruni installations: %w", err)
+	}
+	return func() { windows.CloseHandle(mutex) }, nil
+}

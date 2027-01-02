@@ -1,0 +1,19 @@
+//go:build windows
+
+package main
+
+import (
+	"fmt"
+
+	"connect-installer.local/core/adapters/aruni"
+	"connect-installer.local/core/core"
+)
+
+func installFromOnline(adapter *aruni.Adapter, args []string) error {
+	if len(args) != 2 || (args[0] != "ru" && args[0] != "en") || (args[1] != "light" && args[1] != "dark") {
+		return fmt.Errorf("invalid online installation preferences")
+	}
+	return adapter.Install(core.Options{
+		Path: adapter.Config().Path, Desktop: true, StartMenu: true, Language: args[0], Theme: args[1],
+	})
+}

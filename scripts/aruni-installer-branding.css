@@ -4,14 +4,17 @@
 
 html[data-product="aruni"] #languageStep #languageEyebrow { display: none; }
 
-html[data-product="aruni"] #languageStep h1::before {
-  content: "";
-  display: inline-block;
-  width: 36px;
-  height: 36px;
-  margin-inline-end: 10px;
-  vertical-align: middle;
-  background: url("assets/aruni-brand.png") center / contain no-repeat;
+html[data-product="aruni"] .shell > header .tools { right: -39px; }
+
+html[data-product="aruni"] #languageStep .intro {
+  position: absolute;
+  inset: 93px auto auto 0;
+}
+
+html[data-product="aruni"] #languageStep h1 {
+  height: 51px;
+  line-height: 51px;
+  margin: 0 0 20px;
 }
 
 html[data-product="aruni"] #languageStep .ribbon {
@@ -30,3 +33,19 @@ html[data-product="aruni"] .shell > footer {
 }
 
 html[data-product="aruni"] .shell > footer { border-top: 1px solid var(--line); }
+
+
+.online-action { position: relative; display: grid; align-items: center; width: 228px; min-height: 49px; margin-top: 31px; }
+#phase { display: grid; gap: 12px; font-size: 13px; font-weight: 500; }
+.online-phase-label { display: flex; justify-content: space-between; align-items: center; gap: 6px; white-space: nowrap; }
+.online-phase-label #percent { color: var(--muted); font-variant-numeric: tabular-nums; }
+#progressBar { height: 6px; border-radius: 20px; overflow: hidden; }
+#progressBar:indeterminate::-webkit-progress-bar {
+  background: linear-gradient(var(--button), var(--button)) no-repeat 0 0 / 30% 100%, var(--line);
+  animation: aruni-online-progress 1.3s ease-in-out infinite alternate;
+}
+@keyframes aruni-online-progress { to { background-position: 100% 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  #progressBar:indeterminate::-webkit-progress-bar { animation: none; background-position: 50% 0, 0 0; }
+}
+#onlineStatus { position: absolute; top: 61px; left: 0; margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); }

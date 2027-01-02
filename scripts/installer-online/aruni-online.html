@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-guided="true" data-product="aruni" data-online>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aruni</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+  <header><div class="tools"><button id="minimize" type="button" aria-label="Minimize"></button><button id="close" type="button" aria-label="Close"></button></div></header>
+  <main>
+    <section id="languageStep" class="welcome">
+      <div class="intro">
+        <h1>Aruni</h1>
+        <div class="online-action">
+          <button id="install" class="primary" type="button">Install</button>
+          <div id="phase" hidden>
+            <div class="online-phase-label"><span id="statusText" role="status"></span><span id="percent"></span></div>
+            <progress id="progressBar" max="100" aria-labelledby="statusText"></progress>
+          </div>
+          <button id="done" class="primary" type="button" hidden>Done</button>
+          <p id="onlineStatus" role="status" hidden></p>
+        </div>
+      </div>
+      <img class="ribbon" src="assets/mobius.png" alt="">
+    </section>
+  </main>
+  <footer><span>by CONNECT.</span></footer>
+</div>
+<script>window.setupToken="__TOKEN__";window.setupConfig=__CONFIG__;</script>
+<script type="module" src="/wails/runtime.js"></script>
+<script src="aruni-online.js"></script>
+</body>
+</html>
